@@ -82,7 +82,9 @@ jobs:
           tool: cargo-c@0.10.23
 
       - name: Passive bootstrap (Windows)
-        run: .\mach fetch
+        run: |
+          .\mach fetch
+          .\mach bootstrap-gstreamer
 
       - name: Configure Windows C compiler
         shell: pwsh
@@ -90,6 +92,17 @@ jobs:
           "CC=clang-cl.exe" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
           "CXX=clang-cl.exe" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
           "MOZTOOLS_PATH=${{ github.workspace }}\target\dependencies\moztools\4.0" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          $GstCandidates = @(
+            "${{ github.workspace }}\target\dependencies\gstreamer\1.0\msvc_x86_64",
+            $env:GSTREAMER_1_0_ROOT_MSVC_X86_64,
+            "C:\gstreamer\1.0\msvc_x86_64"
+          ) | Where-Object { $_ -and (Test-Path (Join-Path $_ "bin\ffi-7.dll")) }
+          if ($GstCandidates) {
+            $GstRoot = $GstCandidates[0]
+            "GSTREAMER_1_0_ROOT_MSVC_X86_64=$GstRoot" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+            "PKG_CONFIG_PATH=$GstRoot\lib\pkgconfig" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+            "$GstRoot\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+          }
 
       - name: Build servo-capi (release)
         shell: bash
@@ -105,6 +118,7 @@ jobs:
 
           cargo cinstall -p servo-capi \
             --release \
+            --features media-gstreamer \
             --library-type cdylib \
             --target-dir target/cinstall \
             --prefix "$PREFIX" \
@@ -199,6 +213,11 @@ jobs:
           # Copy ANGLE DLLs
           Get-ChildItem -Path "target" -Filter "libEGL.dll" -Recurse | Select-Object -First 1 | Copy-Item -Destination $Dist/
           Get-ChildItem -Path "target" -Filter "libGLESv2.dll" -Recurse | Select-Object -First 1 | Copy-Item -Destination $Dist/
+
+          # Copy GStreamer runtime DLLs and plugins required by media-gstreamer on Windows
+          if ($env:GSTREAMER_1_0_ROOT_MSVC_X86_64 -and (Test-Path $env:GSTREAMER_1_0_ROOT_MSVC_X86_64)) {
+            python -c "import os, shutil, sys; sys.path.insert(0, 'python'); import servo.gstreamer as gst; root = os.environ['GSTREAMER_1_0_ROOT_MSVC_X86_64']; dist = 'dist/servo-windows-browser'; [shutil.copy2(os.path.join(root, 'bin', d), dist) for d in gst.windows_dlls() if os.path.exists(os.path.join(root, 'bin', d))]; [shutil.copy2(os.path.join(root, 'lib', 'gstreamer-1.0', p), dist) for p in gst.windows_plugins() if os.path.exists(os.path.join(root, 'lib', 'gstreamer-1.0', p))]"
+          }
 
           # Copy icons / resources
           if (Test-Path "resources") {

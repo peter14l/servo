@@ -156,6 +156,12 @@ namespace ServoBrowser.WinUI
                 await ShowAlertAsync(message);
             };
 
+            host.PermissionRequested += async (origin, permissionType, respond) =>
+            {
+                bool granted = await ShowPermissionPromptAsync(origin, permissionType);
+                respond(granted);
+            };
+
             host.NewTabRequested += request =>
             {
                 CreateNewTab(string.Empty, request);
@@ -182,6 +188,49 @@ namespace ServoBrowser.WinUI
                     XamlRoot = RootGrid.XamlRoot,
                 };
                 await dialog.ShowAsync();
+            }
+            finally
+            {
+                _modalOpen = false;
+                UpdateViewportBounds();
+            }
+        }
+
+        private async System.Threading.Tasks.Task<bool> ShowPermissionPromptAsync(string origin, int permissionType)
+        {
+            if (_modalOpen || RootGrid.XamlRoot == null) return false;
+            string label = permissionType switch
+            {
+                0 => "your location",
+                1 => "notifications",
+                3 => "MIDI devices",
+                4 => "your camera",
+                5 => "your microphone",
+                9 => "Bluetooth devices",
+                10 => "persistent storage",
+                _ => $"permission #{permissionType}",
+            };
+            string site = string.IsNullOrWhiteSpace(origin) ? (_activeHost?.Session.Url ?? "This site") : origin;
+
+            _modalOpen = true;
+            UpdateViewportBounds();
+            try
+            {
+                var dialog = new ContentDialog
+                {
+                    Title = "Permission request",
+                    Content = $"{site} wants to access {label}.",
+                    PrimaryButtonText = "Allow",
+                    CloseButtonText = "Block",
+                    DefaultButton = ContentDialogButton.Primary,
+                    XamlRoot = RootGrid.XamlRoot,
+                };
+                var result = await dialog.ShowAsync();
+                return result == ContentDialogResult.Primary;
+            }
+            catch
+            {
+                return false;
             }
             finally
             {

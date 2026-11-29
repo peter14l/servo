@@ -19,6 +19,7 @@ capi = [] # Needed by `cargo-c`.
 # TODO: Need to think about which features from servo can be
 # exposed here for conditional compilation of C API.
 multiprocess = ["servo/multiprocess"]
+media-gstreamer = ["servo/media-gstreamer"]
 
 [dependencies]
 base64 = { workspace = true }

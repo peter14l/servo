@@ -52,6 +52,24 @@ namespace ServoBrowser.WinUI.Controls
       getComputedStyleValue: function(el, prop) { return getComputedStyle(el).getPropertyValue(prop); }
     };
   }
+  if (typeof Element !== 'undefined' && !Element.prototype.animate) {
+    Element.prototype.animate = function(keyframes) {
+      try {
+        var last = Array.isArray(keyframes) ? keyframes[keyframes.length - 1] : null;
+        if (last && typeof last === 'object') {
+          if ('opacity' in last) this.style.opacity = last.opacity;
+          if ('transform' in last) this.style.transform = last.transform;
+        }
+      } catch (e) {}
+      var done = Promise.resolve();
+      var noop = function() {};
+      return {
+        finished: done, ready: done, playState: 'finished',
+        cancel: noop, finish: noop, pause: noop, play: noop, reverse: noop,
+        addEventListener: noop, removeEventListener: noop, onfinish: null, oncancel: null
+      };
+    };
+  }
 })();
 ";
         private const uint WS_POPUP = 0x80000000u;
@@ -113,6 +131,7 @@ namespace ServoBrowser.WinUI.Controls
         public event Action<nint>? NewTabRequested;
         public event Action<TabSession, string>? StatusTextChanged;
         public event Action? ViewportClicked;
+        public event Action<string, int, Action<bool>>? PermissionRequested;
 
         public ServoViewportHost(nint parentHwnd, DispatcherQueue dispatcher, TabSession session, string initialUrl, float scale, nint newWebViewRequest = default)
         {
@@ -245,6 +264,7 @@ namespace ServoBrowser.WinUI.Controls
                 NotifyCrashed = (nint)(delegate* unmanaged[Cdecl]<nint, byte*, byte*, nint, void>)&OnWebViewCrashed,
                 OnFindResult = (nint)(delegate* unmanaged[Cdecl]<nint, int, int, nint, nint, void>)&OnFindResult,
                 ShowAlertDialog = (nint)(delegate* unmanaged[Cdecl]<nint, byte*, nint, nint, void>)&OnShowAlertDialog,
+                RequestPermission = (nint)(delegate* unmanaged[Cdecl]<nint, byte*, int, nint, nint, void>)&OnRequestPermission,
                 RequestCreateNew = (nint)(delegate* unmanaged[Cdecl]<nint, nint, nint, byte>)&OnRequestCreateNew,
             };
             ServoCapi.servo_webview_builder_set_delegate(builder, del);
@@ -676,6 +696,52 @@ namespace ServoBrowser.WinUI.Controls
             string backtrace = PtrToUtf8(backtracePtr);
             Services.CrashTelemetryService.Log($"[WEBVIEW_CRASH] {reason}");
             Services.CrashTelemetryService.RecordCrash("WebViewPipelineCrash", $"{reason}\n{backtrace}");
+        }
+
+        [UnmanagedCallersOnly(CallConvs = new[] { typeof(System.Runtime.CompilerServices.CallConvCdecl) })]
+        private static void OnRequestPermission(nint webview, byte* originPtr, int permissionType, nint callbackPtr, nint responderPtr)
+        {
+            if (callbackPtr == nint.Zero) return;
+            var cb = (delegate* unmanaged[Cdecl]<byte, nint, void>)callbackPtr;
+
+            // Auto-grant low-risk device enumeration / audio output / wake-lock / gamepad permissions.
+            if (permissionType is 6 or 7 or 11 or 12)
+            {
+                cb(1, responderPtr);
+                return;
+            }
+
+            string origin = PtrToUtf8(originPtr);
+            ServoViewportHost? target = null;
+            foreach (var h in s_hosts.Values)
+            {
+                if (h._webview == webview)
+                {
+                    target = h;
+                    break;
+                }
+            }
+
+            if (target == null || target._disposed || target.PermissionRequested == null)
+            {
+                cb(0, responderPtr);
+                return;
+            }
+
+            bool enqueued = target._dispatcher.TryEnqueue(() =>
+            {
+                if (target._disposed || target.PermissionRequested == null)
+                {
+                    cb(0, responderPtr);
+                    return;
+                }
+                target.PermissionRequested.Invoke(origin, permissionType, granted => cb(granted ? (byte)1 : (byte)0, responderPtr));
+            });
+
+            if (!enqueued)
+            {
+                cb(0, responderPtr);
+            }
         }
 
         [UnmanagedCallersOnly(CallConvs = new[] { typeof(System.Runtime.CompilerServices.CallConvCdecl) })]

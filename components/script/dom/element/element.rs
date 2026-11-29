@@ -3439,7 +3439,22 @@ impl ElementMethods<crate::DomTypeHolder> for Element {
         // Step 9. Return the y-coordinate of the scrolling area at the alignment point
         // with the top of the padding edge of the element.
         let point = window.scroll_offset_query(node);
+        if self.is_column_reverse_flex() {
+            let scroll_height = node.scroll_area().size.height as f64;
+            let client_height = node.client_rect().size.height as f64;
+            let max_scroll_y = (scroll_height - client_height).max(0.0);
+            return (point.y.abs() as f64 - max_scroll_y).clamp(-max_scroll_y, 0.0);
+        }
         point.y.abs() as f64
+    }
+
+    fn is_column_reverse_flex(&self) -> bool {
+        self.style().is_some_and(|style| {
+            style.get_box().display.inside() ==
+                style::values::specified::box_::DisplayInside::Flex &&
+                style.get_position().flex_direction ==
+                    style::properties::longhands::flex_direction::computed_value::T::ColumnReverse
+        })
     }
 
     // https://drafts.csswg.org/cssom-view/#dom-element-scrolltop
@@ -3501,7 +3516,15 @@ impl ElementMethods<crate::DomTypeHolder> for Element {
 
         // Step 11. Scroll the element to scrollLeft,y, with the scroll behavior being
         // "auto".
-        window.scroll_an_element(cx, self, self.ScrollLeft() as f32, y, behavior);
+        let target_y = if self.is_column_reverse_flex() {
+            let scroll_height = node.scroll_area().size.height as f32;
+            let client_height = self.client_rect(cx.no_gc()).size.height as f32;
+            let max_scroll_y = (scroll_height - client_height).max(0.0);
+            (max_scroll_y + y.clamp(-max_scroll_y, 0.0)).clamp(0.0, max_scroll_y)
+        } else {
+            y
+        };
+        window.scroll_an_element(cx, self, self.ScrollLeft() as f32, target_y, behavior);
     }
 
     /// <https://drafts.csswg.org/cssom-view/#dom-element-scrollleft>

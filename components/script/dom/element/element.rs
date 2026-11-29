@@ -3448,15 +3448,6 @@ impl ElementMethods<crate::DomTypeHolder> for Element {
         point.y.abs() as f64
     }
 
-    fn is_column_reverse_flex(&self) -> bool {
-        self.style().is_some_and(|style| {
-            style.get_box().display.inside() ==
-                style::values::specified::box_::DisplayInside::Flex &&
-                style.get_position().flex_direction ==
-                    style::properties::longhands::flex_direction::computed_value::T::ColumnReverse
-        })
-    }
-
     // https://drafts.csswg.org/cssom-view/#dom-element-scrolltop
     fn SetScrollTop(&self, cx: &mut JSContext, y_: f64) {
         let behavior = ScrollBehavior::Auto;
@@ -5066,6 +5057,15 @@ impl VirtualMethods for Element {
     }
 }
 impl Element {
+    fn is_column_reverse_flex(&self) -> bool {
+        self.style().is_some_and(|style| {
+            style.get_box().display.inside() ==
+                style::values::specified::box_::DisplayInside::Flex &&
+                style.get_position().flex_direction ==
+                    style::properties::longhands::flex_direction::computed_value::T::ColumnReverse
+        })
+    }
+
     pub(crate) fn client_rect(&self, no_gc: &NoGC) -> Rect<i32, CSSPixel> {
         let doc = self.node.owner_doc();
 

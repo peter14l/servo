@@ -219,7 +219,9 @@ jobs:
 
           # Copy GStreamer runtime DLLs and plugins required by media-gstreamer on Windows
           if ($env:GSTREAMER_1_0_ROOT_MSVC_X86_64 -and (Test-Path $env:GSTREAMER_1_0_ROOT_MSVC_X86_64)) {
-            python -c "import os, shutil, sys; sys.path.insert(0, 'python'); import servo.gstreamer as gst; root = os.environ['GSTREAMER_1_0_ROOT_MSVC_X86_64']; dist = 'dist/servo-windows-browser'; [shutil.copy2(os.path.join(root, 'bin', d), dist) for d in gst.windows_dlls() if os.path.exists(os.path.join(root, 'bin', d))]; [shutil.copy2(os.path.join(root, 'lib', 'gstreamer-1.0', p), dist) for p in gst.windows_plugins() if os.path.exists(os.path.join(root, 'lib', 'gstreamer-1.0', p))]"
+            Copy-Item "$env:GSTREAMER_1_0_ROOT_MSVC_X86_64\bin\*.dll" -Destination $Dist/ -Force
+            python -c "import ast, os, shutil; root = os.environ['GSTREAMER_1_0_ROOT_MSVC_X86_64']; dist = 'dist/servo-windows-browser'; lists = 'components/servo/gstreamer_plugin_lists'; plugins = [p for f in ('common.rs.in', 'windows.rs.in') for p in ast.literal_eval('\n'.join(l.strip() for l in open(os.path.join(lists, f)) if l.strip() and not l.strip().startswith('//')))]; copied = [shutil.copy2(os.path.join(root, 'lib', 'gstreamer-1.0', p + '.dll'), dist) for p in plugins if os.path.exists(os.path.join(root, 'lib', 'gstreamer-1.0', p + '.dll'))]; print(f'Copied {len(copied)} GStreamer plugins')"
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
 
           # Copy icons / resources

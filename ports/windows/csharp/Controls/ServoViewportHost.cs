@@ -70,6 +70,95 @@ namespace ServoBrowser.WinUI.Controls
       };
     };
   }
+  // CSS Scroll Anchoring polyfill strictly scoped to Instagram DM threads (/direct/t/)
+  // so prepending older messages or sending a text never catapults the viewport upward.
+  (function initDmScrollAnchor() {
+    var scroller = null;
+    var prevScrollHeight = 0;
+    var prevDistFromBottom = 0;
+    var rafPending = false;
+
+    function isDmThread() {
+      return location.hostname.indexOf('instagram.com') !== -1 &&
+             location.pathname.indexOf('/direct/t/') === 0;
+    }
+
+    function findScroller() {
+      if (scroller && scroller.isConnected && scroller.scrollHeight > scroller.clientHeight + 20) {
+        return scroller;
+      }
+      var main = document.querySelector('[role="main"]') || document.body;
+      if (!main) return null;
+      var divs = main.querySelectorAll('div');
+      var best = null;
+      var bestArea = 0;
+      for (var i = 0; i < divs.length; i++) {
+        var d = divs[i];
+        if (d.scrollHeight > d.clientHeight + 20 && d.clientHeight > 200) {
+          var oy = getComputedStyle(d).overflowY;
+          if (oy === 'auto' || oy === 'scroll') {
+            var area = d.clientWidth * d.clientHeight;
+            if (area > bestArea) { bestArea = area; best = d; }
+          }
+        }
+      }
+      if (best && best !== scroller) {
+        scroller = best;
+        prevScrollHeight = scroller.scrollHeight;
+        prevDistFromBottom = getDistFromBottom(scroller);
+        scroller.addEventListener('scroll', function() {
+          prevDistFromBottom = getDistFromBottom(scroller);
+          prevScrollHeight = scroller.scrollHeight;
+        }, { passive: true });
+      }
+      return scroller;
+    }
+
+    function isColReverse(el) {
+      return getComputedStyle(el).flexDirection === 'column-reverse';
+    }
+
+    function getDistFromBottom(el) {
+      if (isColReverse(el)) {
+        return Math.abs(el.scrollTop);
+      }
+      return Math.max(0, el.scrollHeight - el.clientHeight - el.scrollTop);
+    }
+
+    function anchorScroll() {
+      rafPending = false;
+      if (!isDmThread()) return;
+      var el = findScroller();
+      if (!el) return;
+      var sh = el.scrollHeight;
+      var ch = el.clientHeight;
+      if (sh !== prevScrollHeight) {
+        var maxScroll = Math.max(0, sh - ch);
+        if (prevDistFromBottom < 120) {
+          el.scrollTop = isColReverse(el) ? 0 : maxScroll;
+        } else if (sh > prevScrollHeight) {
+          el.scrollTop = isColReverse(el) ? -Math.min(maxScroll, prevDistFromBottom) : Math.max(0, maxScroll - prevDistFromBottom);
+        }
+        prevScrollHeight = sh;
+        prevDistFromBottom = getDistFromBottom(el);
+      }
+    }
+
+    var obs = new MutationObserver(function() {
+      if (!isDmThread() || rafPending) return;
+      rafPending = true;
+      requestAnimationFrame(anchorScroll);
+    });
+
+    function attach() {
+      if (document.body) {
+        obs.observe(document.body, { childList: true, subtree: true });
+      } else {
+        setTimeout(attach, 200);
+      }
+    }
+    attach();
+  })();
 })();
 ";
         private const uint WS_POPUP = 0x80000000u;

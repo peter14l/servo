@@ -87,7 +87,7 @@ namespace ServoBrowser.WinUI.Controls
       if (scroller && scroller.isConnected && scroller.scrollHeight > scroller.clientHeight + 20) {
         return scroller;
       }
-      var main = document.querySelector('[role="main"]') || document.body;
+      var main = document.querySelector('[role=main]') || document.body;
       if (!main) return null;
       var divs = main.querySelectorAll('div');
       var best = null;

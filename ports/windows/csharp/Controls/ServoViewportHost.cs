@@ -815,12 +815,13 @@ namespace ServoBrowser.WinUI.Controls
             ServoViewportHost? target = null;
             foreach (var h in s_hosts.Values)
             {
-                if (h._webview == webview)
+                if (!h._disposed && h.PermissionRequested != null)
                 {
                     target = h;
-                    break;
+                    if (h._webview == webview) break;
                 }
             }
+            Services.CrashTelemetryService.Log($"[PERM] type={permissionType} origin={origin} hasTarget={target != null}");
 
             if (target == null || target._disposed || target.PermissionRequested == null)
             {

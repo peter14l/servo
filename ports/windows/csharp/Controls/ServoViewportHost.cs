@@ -77,6 +77,7 @@ namespace ServoBrowser.WinUI.Controls
     var prevScrollHeight = 0;
     var prevDistFromBottom = 0;
     var rafPending = false;
+    var justSentUntil = 0;
 
     function isDmThread() {
       return location.hostname.indexOf('instagram.com') !== -1 &&
@@ -107,8 +108,11 @@ namespace ServoBrowser.WinUI.Controls
         prevScrollHeight = scroller.scrollHeight;
         prevDistFromBottom = getDistFromBottom(scroller);
         scroller.addEventListener('scroll', function() {
-          prevDistFromBottom = getDistFromBottom(scroller);
-          prevScrollHeight = scroller.scrollHeight;
+          // Only update anchor distance on user scrolls, not layout-shift scroll events
+          // triggered when scrollHeight changes before anchorScroll runs.
+          if (scroller.scrollHeight === prevScrollHeight) {
+            prevDistFromBottom = getDistFromBottom(scroller);
+          }
         }, { passive: true });
       }
       return scroller;
@@ -132,9 +136,9 @@ namespace ServoBrowser.WinUI.Controls
       if (!el) return;
       var sh = el.scrollHeight;
       var ch = el.clientHeight;
-      if (sh !== prevScrollHeight) {
+      if (sh !== prevScrollHeight || Date.now() < justSentUntil) {
         var maxScroll = Math.max(0, sh - ch);
-        if (prevDistFromBottom < 120) {
+        if (prevDistFromBottom < 120 || Date.now() < justSentUntil) {
           el.scrollTop = isColReverse(el) ? 0 : maxScroll;
         } else if (sh > prevScrollHeight) {
           el.scrollTop = isColReverse(el) ? -Math.min(maxScroll, prevDistFromBottom) : Math.max(0, maxScroll - prevDistFromBottom);
@@ -143,6 +147,13 @@ namespace ServoBrowser.WinUI.Controls
         prevDistFromBottom = getDistFromBottom(el);
       }
     }
+
+    document.addEventListener('keydown', function(e) {
+      if (e.key === 'Enter' && !e.shiftKey && isDmThread()) {
+        justSentUntil = Date.now() + 2000;
+        prevDistFromBottom = 0;
+      }
+    }, true);
 
     var obs = new MutationObserver(function() {
       if (!isDmThread() || rafPending) return;

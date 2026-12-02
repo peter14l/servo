@@ -129,6 +129,7 @@ namespace ServoBrowser.WinUI
                     ServoCapi.servo_preferences_set_bool(prefs, "dom_notification_enabled", true);
                     ServoCapi.servo_preferences_set_bool(prefs, "dom_gamepad_enabled", true);
                     ServoCapi.servo_preferences_set_bool(prefs, "dom_exec_command_enabled", true);
+                    ServoCapi.servo_preferences_set_bool(prefs, "dom_web_animations_enabled", true);
                     ServoCapi.servo_preferences_set_bool(prefs, "layout_columns_enabled", true);
                     ServoCapi.servo_preferences_set_bool(prefs, "layout_container_queries_enabled", true);
                     ServoCapi.servo_preferences_set_bool(prefs, "layout_variable_fonts_enabled", true);

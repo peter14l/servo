@@ -208,10 +208,8 @@ jobs:
             Copy-Item "build-browser/servo_browser.exe" -Destination $Dist/
           }
 
-          # Copy servo_capi.dll and import lib
+          # Copy servo_capi.dll (keep huge ~1.1GB PDB out of end-user setup zip for fast downloads)
           Copy-Item "target/artifacts/bin/servo_capi.dll" -Destination $Dist/
-          # Copy debug symbols if present
-          if (Test-Path "target/artifacts/bin/servo_capi.pdb") { Copy-Item "target/artifacts/bin/servo_capi.pdb" -Destination $Dist/ }
           
           # Copy ANGLE DLLs
           Get-ChildItem -Path "target" -Filter "libEGL.dll" -Recurse | Select-Object -First 1 | Copy-Item -Destination $Dist/

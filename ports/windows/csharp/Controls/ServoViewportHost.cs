@@ -70,6 +70,17 @@ namespace ServoBrowser.WinUI.Controls
       };
     };
   }
+  if (typeof Element !== 'undefined' && !Element.prototype.getAnimations) {
+    Element.prototype.getAnimations = function() { return []; };
+  }
+  if (typeof Document !== 'undefined' && !Document.prototype.getAnimations) {
+    Document.prototype.getAnimations = function() { return []; };
+  }
+  if (typeof Element !== 'undefined' && !Element.prototype.checkVisibility) {
+    Element.prototype.checkVisibility = function() {
+      return !!(this.offsetWidth || this.offsetHeight || this.getClientRects().length);
+    };
+  }
   // CSS Scroll Anchoring polyfill strictly scoped to Instagram DM threads (/direct/t/)
   // so prepending older messages or sending a text never catapults the viewport upward.
   (function initDmScrollAnchor() {
@@ -272,11 +283,11 @@ namespace ServoBrowser.WinUI.Controls
         public nint WebView => _webview;
         public TabSession Session => _session;
 
-        public void SendKeyEvent(int keyEventType, string key, bool repeat)
+        public void SendKeyEvent(int keyEventType, string key, string code, uint modifiers, bool repeat)
         {
             if (_webview != nint.Zero && !string.IsNullOrEmpty(key))
             {
-                ServoCapi.servo_webview_notify_key_event(_webview, keyEventType, key, key, 0, 0, repeat, false);
+                ServoCapi.servo_webview_notify_key_event(_webview, keyEventType, key, code, 0, modifiers, repeat, false);
             }
         }
 

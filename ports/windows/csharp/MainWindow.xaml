@@ -76,13 +76,53 @@
             <Grid Grid.Column="3" MaxWidth="680" Margin="12,0" HorizontalAlignment="Stretch">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <FontIcon x:Name="SecurityIcon" Grid.Column="0" Glyph="&#xE72E;" FontSize="12" Margin="6,0,4,0" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
+                <Button
+                    x:Name="SecurityButton"
+                    Grid.Column="0"
+                    Width="28"
+                    Height="28"
+                    Padding="0"
+                    Margin="4,0,2,0"
+                    Background="Transparent"
+                    BorderThickness="0"
+                    CornerRadius="14"
+                    Click="OnSecurityButtonClick"
+                    ToolTipService.ToolTip="View site information">
+                    <FontIcon x:Name="SecurityIcon" Glyph="&#xE72E;" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    <Button.Flyout>
+                        <Flyout x:Name="SecurityFlyout" Placement="BottomEdgeAlignedLeft">
+                            <StackPanel Width="300" Spacing="10">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <FontIcon x:Name="SecurityFlyoutIcon" Glyph="&#xE72E;" FontSize="16" VerticalAlignment="Center" />
+                                    <TextBlock x:Name="SecurityTitleText" Text="Connection is secure" FontWeight="SemiBold" FontSize="14" VerticalAlignment="Center" />
+                                </StackPanel>
+                                <TextBlock x:Name="SecurityDescText" Text="Your information is encrypted when sent to this site." TextWrapping="Wrap" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                <MenuFlyoutSeparator />
+                                <TextBlock x:Name="SecurityHostText" FontSize="12" FontWeight="SemiBold" />
+                                <TextBlock x:Name="SecurityModeText" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                <Button Content="Site &amp; Browser Settings" HorizontalAlignment="Stretch" Click="OnSecurityOpenSettingsClick" />
+                            </StackPanel>
+                        </Flyout>
+                    </Button.Flyout>
+                </Button>
+                <Border
+                    x:Name="PrivateBadge"
+                    Grid.Column="1"
+                    Visibility="Collapsed"
+                    Background="{ThemeResource AccentFillColorDefaultBrush}"
+                    CornerRadius="10"
+                    Padding="8,2"
+                    Margin="2,0,4,0"
+                    VerticalAlignment="Center">
+                    <TextBlock Text="Private" FontSize="11" FontWeight="SemiBold" Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}" />
+                </Border>
                 <AutoSuggestBox
                     x:Name="Omnibox"
-                    Grid.Column="1"
+                    Grid.Column="2"
                     VerticalAlignment="Center"
                     CornerRadius="16"
                     PlaceholderText="Search or enter website name"
@@ -93,7 +133,7 @@
                         <FontIcon Glyph="&#xE721;" FontSize="12" />
                     </AutoSuggestBox.QueryIcon>
                 </AutoSuggestBox>
-                <Button x:Name="BookmarkButton" Grid.Column="2" Width="30" Height="30" Padding="0" Margin="2,0,0,0" Background="Transparent" BorderThickness="0" CornerRadius="15" Click="OnBookmarkClick" ToolTipService.ToolTip="Bookmark this page">
+                <Button x:Name="BookmarkButton" Grid.Column="3" Width="30" Height="30" Padding="0" Margin="2,0,0,0" Background="Transparent" BorderThickness="0" CornerRadius="15" Click="OnBookmarkClick" ToolTipService.ToolTip="Bookmark this page">
                     <FontIcon x:Name="BookmarkIcon" Glyph="&#xE734;" FontSize="13" />
                 </Button>
             </Grid>
@@ -116,7 +156,10 @@
                         </MenuFlyoutItem>
                         <MenuFlyoutSeparator />
                         <MenuFlyoutItem Text="Home" Icon="Home" Click="OnHomeClick" />
-                        <MenuFlyoutItem Text="Bookmarks &amp; History" Click="OnLibraryClick" KeyboardAcceleratorTextOverride="Ctrl+H">
+                        <MenuFlyoutItem Text="Bookmarks" Click="OnBookmarksClick" KeyboardAcceleratorTextOverride="Ctrl+Shift+O">
+                            <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE728;" /></MenuFlyoutItem.Icon>
+                        </MenuFlyoutItem>
+                        <MenuFlyoutItem Text="History" Click="OnHistoryClick" KeyboardAcceleratorTextOverride="Ctrl+H">
                             <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE81C;" /></MenuFlyoutItem.Icon>
                         </MenuFlyoutItem>
                         <MenuFlyoutItem Text="Find in Page" Icon="Find" Click="OnToggleFindClick" KeyboardAcceleratorTextOverride="Ctrl+F" />
@@ -171,7 +214,7 @@
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
 
-            <TextBox x:Name="FindTextBox" Grid.Column="0" PlaceholderText="Find in page..." KeyDown="OnFindTextBoxKeyDown" />
+            <TextBox x:Name="FindTextBox" Grid.Column="0" PlaceholderText="Find in page..." KeyDown="OnFindTextBoxKeyDown" TextChanged="OnFindTextChanged" />
             <TextBlock x:Name="FindCountLabel" Grid.Column="1" VerticalAlignment="Center" Margin="4,0" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
             <Button Grid.Column="2" Width="32" Height="32" Padding="0" Click="OnFindPrevClick" ToolTipService.ToolTip="Previous">
                 <FontIcon Glyph="&#xE70E;" FontSize="12" />
@@ -212,6 +255,116 @@
 
             <Grid x:Name="ViewportPlaceholder" Grid.Column="1" Background="Transparent" SizeChanged="OnViewportSizeChanged">
                 <ContentControl x:Name="ViewportFocusSink" Width="1" Height="1" Opacity="0" IsTabStop="True" IsHitTestVisible="False" HorizontalAlignment="Left" VerticalAlignment="Top" />
+
+                <!-- Internal Page: Native New Tab (servo://newtab) -->
+                <ScrollViewer x:Name="NewTabPagePanel" Visibility="Collapsed" Background="Transparent" Padding="32,48">
+                    <StackPanel MaxWidth="680" Spacing="28" HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal" Spacing="14" HorizontalAlignment="Center">
+                            <Image Source="ms-appx:///Assets/app_logo.png" Width="44" Height="44" VerticalAlignment="Center" />
+                            <StackPanel VerticalAlignment="Center" Spacing="2">
+                                <TextBlock x:Name="NewTabTitleText" Text="Servo Browser" FontSize="28" FontWeight="SemiBold" />
+                                <TextBlock x:Name="NewTabSubtitleText" Text="Fast, private, native Windows browsing" FontSize="13" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            </StackPanel>
+                        </StackPanel>
+
+                        <Grid ColumnSpacing="8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <ComboBox x:Name="NewTabEngineCombo" Grid.Column="0" SelectedIndex="0" VerticalAlignment="Center" CornerRadius="16">
+                                <ComboBoxItem Content="DuckDuckGo" Tag="https://duckduckgo.com/html/?q=" />
+                                <ComboBoxItem Content="Google" Tag="https://www.google.com/search?q=" />
+                                <ComboBoxItem Content="Bing" Tag="https://www.bing.com/search?q=" />
+                                <ComboBoxItem Content="GitHub" Tag="https://github.com/search?q=" />
+                                <ComboBoxItem Content="YouTube" Tag="https://www.youtube.com/results?search_query=" />
+                            </ComboBox>
+                            <AutoSuggestBox
+                                x:Name="NewTabSearchBox"
+                                Grid.Column="1"
+                                PlaceholderText="Search or enter web address"
+                                CornerRadius="20"
+                                QuerySubmitted="OnNewTabSearchSubmitted">
+                                <AutoSuggestBox.QueryIcon>
+                                    <FontIcon Glyph="&#xE721;" FontSize="14" />
+                                </AutoSuggestBox.QueryIcon>
+                            </AutoSuggestBox>
+                        </Grid>
+
+                        <StackPanel Spacing="10">
+                            <TextBlock Text="Quick Links" FontSize="13" FontWeight="SemiBold" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Center">
+                                <Button Content="DuckDuckGo" Tag="https://duckduckgo.com/html/" Click="OnQuickLinkClick" CornerRadius="8" Padding="14,8" />
+                                <Button Content="GitHub" Tag="https://github.com/" Click="OnQuickLinkClick" CornerRadius="8" Padding="14,8" />
+                                <Button Content="YouTube" Tag="https://www.youtube.com/" Click="OnQuickLinkClick" CornerRadius="8" Padding="14,8" />
+                                <Button Content="Instagram" Tag="https://www.instagram.com/" Click="OnQuickLinkClick" CornerRadius="8" Padding="14,8" />
+                                <Button Content="Bookmarks" Tag="servo://bookmarks" Click="OnQuickLinkClick" CornerRadius="8" Padding="14,8" />
+                                <Button Content="History" Tag="servo://history" Click="OnQuickLinkClick" CornerRadius="8" Padding="14,8" />
+                            </StackPanel>
+                        </StackPanel>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- Internal Page: Bookmarks (servo://bookmarks) -->
+                <ScrollViewer x:Name="BookmarksPagePanel" Visibility="Collapsed" Background="{ThemeResource LayerOnMicaBaseAltFillColorDefaultBrush}" Padding="32,24">
+                    <StackPanel MaxWidth="760" Spacing="16">
+                        <TextBlock Text="Bookmarks" FontSize="26" FontWeight="SemiBold" />
+                        <TextBox x:Name="BookmarksSearchBox" PlaceholderText="Search bookmarks..." TextChanged="OnBookmarksSearchChanged" />
+                        <ListView x:Name="BookmarksPageList" SelectionMode="None" IsItemClickEnabled="True" ItemClick="OnBookmarkPageItemClick" />
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- Internal Page: History (servo://history) -->
+                <ScrollViewer x:Name="HistoryPagePanel" Visibility="Collapsed" Background="{ThemeResource LayerOnMicaBaseAltFillColorDefaultBrush}" Padding="32,24">
+                    <StackPanel MaxWidth="760" Spacing="16">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="History" FontSize="26" FontWeight="SemiBold" VerticalAlignment="Center" />
+                            <Button Grid.Column="1" Content="Clear History" Click="OnClearHistoryClick" />
+                        </Grid>
+                        <TextBox x:Name="HistorySearchBox" PlaceholderText="Search history..." TextChanged="OnHistorySearchChanged" />
+                        <ListView x:Name="HistoryPageList" SelectionMode="None" IsItemClickEnabled="True" ItemClick="OnHistoryPageItemClick" />
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- Internal Page: Settings (servo://settings) -->
+                <ScrollViewer x:Name="SettingsPagePanel" Visibility="Collapsed" Background="{ThemeResource LayerOnMicaBaseAltFillColorDefaultBrush}" Padding="32,24">
+                    <StackPanel MaxWidth="720" Spacing="20">
+                        <TextBlock Text="Settings" FontSize="26" FontWeight="SemiBold" />
+
+                        <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8" Padding="16">
+                            <StackPanel Spacing="12">
+                                <TextBlock Text="Appearance" FontSize="16" FontWeight="SemiBold" />
+                                <ComboBox x:Name="SettingsThemeCombo" Header="Theme" Width="220" SelectionChanged="OnSettingsThemeChanged">
+                                    <ComboBoxItem Content="Light" />
+                                    <ComboBoxItem Content="Dark" />
+                                </ComboBox>
+                                <ToggleSwitch x:Name="SettingsVerticalTabsToggle" Header="Vertical tabs sidebar" Toggled="OnSettingsVerticalTabsToggled" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8" Padding="16">
+                            <StackPanel Spacing="12">
+                                <TextBlock Text="Privacy &amp; Diagnostics" FontSize="16" FontWeight="SemiBold" />
+                                <ToggleSwitch x:Name="SettingsCrashToggle" Header="Opt-in local crash diagnostics (REL-7)" OnContent="Enabled (local minidumps only)" OffContent="Disabled" Toggled="OnSettingsCrashToggled" />
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <Button Content="Clear Browsing History" Click="OnClearHistoryClick" />
+                                    <Button Content="Open Logs Folder" Click="OnOpenLogsFolderClick" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8" Padding="16">
+                            <StackPanel Spacing="6">
+                                <TextBlock Text="About Servo Browser" FontSize="16" FontWeight="SemiBold" />
+                                <TextBlock x:Name="SettingsAboutText" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="13" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
             </Grid>
         </Grid>
 

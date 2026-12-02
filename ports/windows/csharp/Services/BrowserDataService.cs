@@ -41,7 +41,7 @@ namespace ServoBrowser.WinUI.Services
 
         public void ToggleBookmark(string url, string title)
         {
-            if (string.IsNullOrWhiteSpace(url)) return;
+            if (string.IsNullOrWhiteSpace(url) || url.StartsWith("servo://", StringComparison.OrdinalIgnoreCase)) return;
             int idx = _store.Bookmarks.FindIndex(b => string.Equals(b, url, StringComparison.OrdinalIgnoreCase));
             if (idx >= 0)
             {
@@ -54,9 +54,26 @@ namespace ServoBrowser.WinUI.Services
             SaveStore();
         }
 
+        public void RemoveBookmark(string url)
+        {
+            if (string.IsNullOrWhiteSpace(url)) return;
+            if (_store.Bookmarks.RemoveAll(b => string.Equals(b, url, StringComparison.OrdinalIgnoreCase)) > 0)
+            {
+                SaveStore();
+            }
+        }
+
+        public void ClearHistory()
+        {
+            _store.History.Clear();
+            SaveStore();
+        }
+
         public void RecordHistory(string url, string title)
         {
-            if (string.IsNullOrWhiteSpace(url) || url.StartsWith("about:", StringComparison.OrdinalIgnoreCase))
+            if (string.IsNullOrWhiteSpace(url) ||
+                url.StartsWith("about:", StringComparison.OrdinalIgnoreCase) ||
+                url.StartsWith("servo://", StringComparison.OrdinalIgnoreCase))
             {
                 return;
             }

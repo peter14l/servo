@@ -17,6 +17,10 @@ namespace Servo.Embedding
 
         public const int SERVO_KEY_EVENT_DOWN = 0;
         public const int SERVO_KEY_EVENT_UP = 1;
+        public const uint SERVO_MODIFIER_ALT = 0x01;
+        public const uint SERVO_MODIFIER_CONTROL = 0x08;
+        public const uint SERVO_MODIFIER_META = 0x40;
+        public const uint SERVO_MODIFIER_SHIFT = 0x200;
 
         public const int SERVO_MOUSE_BUTTON_EVENT_DOWN = 0;
         public const int SERVO_MOUSE_BUTTON_EVENT_UP = 1;

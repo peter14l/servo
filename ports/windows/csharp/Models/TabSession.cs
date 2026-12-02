@@ -20,6 +20,7 @@ namespace ServoBrowser.WinUI.Models
 
         public Guid Id { get; } = Guid.NewGuid();
         public bool IsPrivate { get; set; }
+        public bool IsInternalPage => Url.StartsWith("servo://", StringComparison.OrdinalIgnoreCase);
         public nint WebView { get; set; }
         public nint ChildHwnd { get; set; }
 

@@ -27,7 +27,7 @@ namespace ServoBrowser.WinUI
 {
     public sealed partial class MainWindow : Window
     {
-        private const string HomeUrl = "https://duckduckgo.com/";
+        private const string HomeUrl = "servo://newtab";
 
         private readonly nint _hwnd;
         private readonly DispatcherQueue _dispatcher;
@@ -38,6 +38,7 @@ namespace ServoBrowser.WinUI
         private ServoViewportHost? _activeHost;
         private int _activeFindId = -1;
         private bool _modalOpen;
+        private bool _updatingSettingsUi;
         private int _animatingTabs;
 
         public MainWindow()
@@ -61,8 +62,8 @@ namespace ServoBrowser.WinUI
             _animTimer.Interval = TimeSpan.FromMilliseconds(16);
             _animTimer.Tick += (_, _) => App.SpinEventLoopOnce();
 
-            RootGrid.KeyDown += OnRootKeyDown;
-            RootGrid.KeyUp += OnRootKeyUp;
+            RootGrid.PreviewKeyDown += OnRootKeyDown;
+            RootGrid.PreviewKeyUp += OnRootKeyUp;
             RootGrid.CharacterReceived += OnRootCharacterReceived;
             ViewportPlaceholder.Loaded += (_, _) => UpdateViewportBounds();
             AppWindow.Changed += OnAppWindowChanged;
@@ -73,24 +74,28 @@ namespace ServoBrowser.WinUI
 
         private void CreateNewTab(string url, nint newWebViewRequest = default, bool isPrivate = false)
         {
+            bool isInternal = url.StartsWith("servo://", StringComparison.OrdinalIgnoreCase);
+            string initialTitle = isInternal ? GetInternalPageTitle(url) : (isPrivate ? "Private Tab" : "New Tab");
             var session = new TabSession
             {
                 Url = url,
-                Title = isPrivate ? "Private Tab" : "New Tab",
+                Title = initialTitle,
                 IsPrivate = isPrivate,
             };
             var tabItem = new TabViewItem
             {
                 Header = session.Title,
-                IconSource = new FontIconSource { Glyph = isPrivate ? "\uE72E" : "\uE774" },
+                IconSource = new FontIconSource { Glyph = isInternal ? "\uE713" : (isPrivate ? "\uE72E" : "\uE774") },
                 Tag = session,
             };
 
             float scale = (float)(ViewportPlaceholder.XamlRoot?.RasterizationScale ?? 1.0);
-            var host = new ServoViewportHost(_hwnd, _dispatcher, session, url, scale, newWebViewRequest);
+            string engineUrl = isInternal ? "about:blank" : url;
+            var host = new ServoViewportHost(_hwnd, _dispatcher, session, engineUrl, scale, newWebViewRequest);
 
             host.TitleChanged += (s, title) =>
             {
+                if (s.IsInternalPage) return;
                 string label = string.IsNullOrWhiteSpace(title) ? (s.IsPrivate ? "Private Tab" : "New Tab") : title;
                 tabItem.Header = s.IsPrivate ? $"[Private] {label}" : label;
                 SyncVerticalTabsList();
@@ -102,6 +107,10 @@ namespace ServoBrowser.WinUI
 
             host.UrlChanged += (s, newUrl) =>
             {
+                if (s.IsInternalPage && string.Equals(newUrl, "about:blank", StringComparison.OrdinalIgnoreCase))
+                {
+                    return;
+                }
                 if (!s.IsPrivate)
                 {
                     _dataService.RecordHistory(newUrl, s.Title);
@@ -256,9 +265,15 @@ namespace ServoBrowser.WinUI
 
         private void OnTabCloseRequested(TabView sender, TabViewTabCloseRequestedEventArgs args)
         {
-            if (_tabs.TryGetValue(args.Tab, out var host))
+            CloseTabItem(args.Tab);
+        }
+
+        private void CloseTabItem(TabViewItem tab)
+        {
+            int idx = BrowserTabView.TabItems.IndexOf(tab);
+            if (_tabs.TryGetValue(tab, out var host))
             {
-                _tabs.Remove(args.Tab);
+                _tabs.Remove(tab);
                 if (_activeHost == host)
                 {
                     _activeHost = null;
@@ -266,32 +281,85 @@ namespace ServoBrowser.WinUI
                 host.Dispose();
             }
 
-            sender.TabItems.Remove(args.Tab);
-            SyncVerticalTabsList();
-            if (sender.TabItems.Count == 0)
+            BrowserTabView.TabItems.Remove(tab);
+            if (BrowserTabView.TabItems.Count == 0)
             {
                 Close();
+                return;
             }
+
+            if (BrowserTabView.SelectedItem == null && BrowserTabView.TabItems.Count > 0)
+            {
+                int nextIdx = Math.Clamp(idx, 0, BrowserTabView.TabItems.Count - 1);
+                BrowserTabView.SelectedIndex = nextIdx;
+            }
+            if (BrowserTabView.SelectedItem is TabViewItem selected && _tabs.TryGetValue(selected, out var nextHost))
+            {
+                _activeHost = nextHost;
+                Omnibox.Text = nextHost.Session.Url;
+                Title = $"{nextHost.Session.Title} - Servo Browser";
+                UpdateToolbarFromSession(nextHost.Session);
+                UpdateBookmarkIcon();
+            }
+            SyncVerticalTabsList();
+            UpdateViewportBounds();
         }
 
         private void UpdateToolbarFromSession(TabSession session)
         {
-            BackButton.IsEnabled = session.CanGoBack;
-            ForwardButton.IsEnabled = session.CanGoForward;
+            BackButton.IsEnabled = !session.IsInternalPage && session.CanGoBack;
+            ForwardButton.IsEnabled = !session.IsInternalPage && session.CanGoForward;
             ReloadIcon.Glyph = session.IsLoading ? "\uE711" : "\uE72C";
             LoadProgressBar.Visibility = session.IsLoading ? Visibility.Visible : Visibility.Collapsed;
+            PrivateBadge.Visibility = session.IsPrivate ? Visibility.Visible : Visibility.Collapsed;
+            Omnibox.PlaceholderText = session.IsPrivate ? "Private search or enter website name" : "Search or enter website name";
             UpdateSecurityIcon(session);
         }
 
         private void UpdateSecurityIcon(TabSession session)
         {
-            if (session.IsPrivate)
+            if (session.IsInternalPage)
             {
-                SecurityIcon.Glyph = "\uE72E";
+                SecurityIcon.Glyph = "\uE713";
+                SecurityFlyoutIcon.Glyph = "\uE713";
+                SecurityTitleText.Text = "Servo Browser page";
+                SecurityDescText.Text = "You're viewing a built-in Servo Browser page.";
+                SecurityHostText.Text = session.Url;
+                SecurityModeText.Text = session.IsPrivate ? "Private Tab" : "Standard Tab";
                 return;
             }
+
             bool isHttps = session.Url.StartsWith("https://", StringComparison.OrdinalIgnoreCase);
             SecurityIcon.Glyph = isHttps ? "\uE72E" : "\uE774";
+            SecurityFlyoutIcon.Glyph = SecurityIcon.Glyph;
+            SecurityTitleText.Text = isHttps ? "Connection is secure" : "Connection is not secure";
+            SecurityDescText.Text = isHttps
+                ? "Your information (passwords, messages, cookies) is encrypted with TLS when sent to this site."
+                : "This site does not use HTTPS encryption. Avoid entering sensitive information.";
+
+            string hostLabel = session.Url;
+            if (Uri.TryCreate(session.Url, UriKind.Absolute, out var uri) && !string.IsNullOrEmpty(uri.Host))
+            {
+                hostLabel = $"{uri.Host} ({uri.Scheme.ToUpperInvariant()})";
+            }
+            SecurityHostText.Text = $"Site: {hostLabel}";
+            SecurityModeText.Text = session.IsPrivate
+                ? "Mode: Private Tab (isolated cookies, no history saved)"
+                : "Mode: Standard Tab (persistent cookies & history)";
+        }
+
+        private void OnSecurityButtonClick(object sender, RoutedEventArgs e)
+        {
+            if (_activeHost != null)
+            {
+                UpdateSecurityIcon(_activeHost.Session);
+            }
+        }
+
+        private void OnSecurityOpenSettingsClick(object sender, RoutedEventArgs e)
+        {
+            SecurityFlyout.Hide();
+            OpenInternalPage("servo://settings");
         }
 
         private void SyncVerticalTabsList()
@@ -357,9 +425,12 @@ namespace ServoBrowser.WinUI
             int w = Math.Max(1, (int)Math.Round(ViewportPlaceholder.ActualWidth * scale));
             int h = Math.Max(1, (int)Math.Round(ViewportPlaceholder.ActualHeight * scale));
 
+            bool isInternal = _activeHost?.Session.IsInternalPage == true;
+            UpdateInternalPageVisibility();
+
             foreach (var kvp in _tabs)
             {
-                bool isVisible = !minimized && !_modalOpen && kvp.Value == _activeHost;
+                bool isVisible = !minimized && !_modalOpen && !isInternal && kvp.Value == _activeHost;
                 kvp.Value.SetBounds(screenPt.X, screenPt.Y, w, h, (float)scale, isVisible);
             }
         }
@@ -412,8 +483,32 @@ namespace ServoBrowser.WinUI
         private void OnOmniboxQuerySubmitted(AutoSuggestBox sender, AutoSuggestBoxQuerySubmittedEventArgs args)
         {
             string query = args.ChosenSuggestion as string ?? args.QueryText;
-            string url = NormalizeOmniboxInput(query);
-            _activeHost?.Load(url);
+            NavigateActiveTab(query);
+        }
+
+        private void NavigateActiveTab(string rawInput)
+        {
+            if (_activeHost == null) return;
+            string trimmed = (rawInput ?? string.Empty).Trim();
+            if (trimmed.StartsWith("servo://", StringComparison.OrdinalIgnoreCase))
+            {
+                OpenInternalPage(trimmed.ToLowerInvariant());
+                return;
+            }
+
+            string url = NormalizeOmniboxInput(trimmed);
+            _activeHost.Session.Url = url;
+            _activeHost.Session.Title = url;
+            if (BrowserTabView.SelectedItem is TabViewItem tab)
+            {
+                tab.Header = _activeHost.Session.IsPrivate ? $"[Private] {url}" : url;
+                tab.IconSource = new FontIconSource { Glyph = _activeHost.Session.IsPrivate ? "\uE72E" : "\uE774" };
+            }
+            Omnibox.Text = url;
+            UpdateToolbarFromSession(_activeHost.Session);
+            UpdateViewportBounds();
+            _activeHost.Load(url);
+            ViewportFocusSink.Focus(FocusState.Programmatic);
         }
 
         private void OnOmniboxTextChanged(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs args)
@@ -437,7 +532,7 @@ namespace ServoBrowser.WinUI
             if (_activeHost.Session.IsLoading) _activeHost.Stop();
             else _activeHost.Reload();
         }
-        private void OnHomeClick(object sender, RoutedEventArgs e) => _activeHost?.Load(HomeUrl);
+        private void OnHomeClick(object sender, RoutedEventArgs e) => OpenInternalPage(HomeUrl);
 
         private void OnBookmarkClick(object sender, RoutedEventArgs e)
         {
@@ -472,6 +567,21 @@ namespace ServoBrowser.WinUI
                 _activeFindId = -1;
             }
             UpdateViewportBounds();
+        }
+
+        private void OnFindTextChanged(object sender, TextChangedEventArgs e)
+        {
+            if (_activeHost != null && _activeFindId >= 0)
+            {
+                ServoCapi.servo_webview_find_clear(_activeHost.WebView, _activeFindId);
+            }
+            _activeFindId = -1;
+            if (string.IsNullOrEmpty(FindTextBox.Text))
+            {
+                FindCountLabel.Text = string.Empty;
+                return;
+            }
+            RunFind(true);
         }
 
         private void RunFind(bool forward)
@@ -557,104 +667,207 @@ namespace ServoBrowser.WinUI
             });
         }
 
-        private async void OnLibraryClick(object sender, RoutedEventArgs e)
+        private static string GetInternalPageTitle(string url) => url.ToLowerInvariant() switch
         {
-            if (_modalOpen || RootGrid.XamlRoot == null) return;
-            _modalOpen = true;
-            UpdateViewportBounds();
-            try
+            "servo://bookmarks" => "Bookmarks",
+            "servo://history" => "History",
+            "servo://settings" => "Settings",
+            _ => "New Tab",
+        };
+
+        private void OpenInternalPage(string servoUrl)
+        {
+            foreach (var kvp in _tabs)
             {
-                var list = new ListView { MaxHeight = 360, SelectionMode = ListViewSelectionMode.Single };
-                var bookmarks = _dataService.GetBookmarks();
-                var history = _dataService.GetHistory();
-
-                foreach (var b in bookmarks) list.Items.Add($"[Bookmark] {b}");
-                foreach (var h in history.Take(30)) list.Items.Add(h);
-                if (list.Items.Count == 0) list.Items.Add("No bookmarks or history yet.");
-
-                var dialog = new ContentDialog
+                if (string.Equals(kvp.Value.Session.Url, servoUrl, StringComparison.OrdinalIgnoreCase))
                 {
-                    Title = "Bookmarks & History",
-                    Content = list,
-                    PrimaryButtonText = "Open",
-                    CloseButtonText = "Close",
-                    XamlRoot = RootGrid.XamlRoot,
-                };
-
-                if (await dialog.ShowAsync() == ContentDialogResult.Primary &&
-                    list.SelectedItem is string selected &&
-                    !selected.StartsWith("No bookmarks", StringComparison.Ordinal))
-                {
-                    string url = selected.StartsWith("[Bookmark] ", StringComparison.Ordinal)
-                        ? selected.Substring("[Bookmark] ".Length)
-                        : selected;
-                    _activeHost?.Load(url);
+                    BrowserTabView.SelectedItem = kvp.Key;
+                    UpdateViewportBounds();
+                    return;
                 }
             }
-            finally
+            CreateNewTab(servoUrl);
+            UpdateViewportBounds();
+        }
+
+        private void UpdateInternalPageVisibility()
+        {
+            string url = _activeHost?.Session.Url ?? string.Empty;
+            bool showNewTab = string.Equals(url, "servo://newtab", StringComparison.OrdinalIgnoreCase);
+            bool showBookmarks = string.Equals(url, "servo://bookmarks", StringComparison.OrdinalIgnoreCase);
+            bool showHistory = string.Equals(url, "servo://history", StringComparison.OrdinalIgnoreCase);
+            bool showSettings = string.Equals(url, "servo://settings", StringComparison.OrdinalIgnoreCase);
+
+            NewTabPagePanel.Visibility = showNewTab ? Visibility.Visible : Visibility.Collapsed;
+            BookmarksPagePanel.Visibility = showBookmarks ? Visibility.Visible : Visibility.Collapsed;
+            HistoryPagePanel.Visibility = showHistory ? Visibility.Visible : Visibility.Collapsed;
+            SettingsPagePanel.Visibility = showSettings ? Visibility.Visible : Visibility.Collapsed;
+
+            if (showNewTab) RefreshNewTabPage();
+            else if (showBookmarks) RefreshBookmarksPage();
+            else if (showHistory) RefreshHistoryPage();
+            else if (showSettings) RefreshSettingsPage();
+        }
+
+        private void RefreshNewTabPage()
+        {
+            bool isPrivate = _activeHost?.Session.IsPrivate == true;
+            NewTabTitleText.Text = isPrivate ? "Private Tab" : "Servo Browser";
+            NewTabSubtitleText.Text = isPrivate
+                ? "Private browsing — cookies & history are not saved"
+                : "Fast, private, native Windows browsing";
+            NewTabSearchBox.Text = string.Empty;
+        }
+
+        private void RefreshBookmarksPage()
+        {
+            string filter = (BookmarksSearchBox.Text ?? string.Empty).Trim();
+            BookmarksPageList.Items.Clear();
+            var items = _dataService.GetBookmarks()
+                .Where(b => string.IsNullOrEmpty(filter) || b.Contains(filter, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+            if (items.Count == 0)
             {
-                _modalOpen = false;
-                UpdateViewportBounds();
+                BookmarksPageList.Items.Add("No bookmarks yet. Click the star icon in the address bar to bookmark a page.");
+                return;
+            }
+            foreach (var b in items)
+            {
+                BookmarksPageList.Items.Add(b);
             }
         }
 
-        private async void OnSettingsClick(object sender, RoutedEventArgs e)
+        private void RefreshHistoryPage()
         {
-            if (_modalOpen || RootGrid.XamlRoot == null) return;
-            _modalOpen = true;
-            UpdateViewportBounds();
+            string filter = (HistorySearchBox.Text ?? string.Empty).Trim();
+            HistoryPageList.Items.Clear();
+            var items = _dataService.GetHistory()
+                .Where(h => string.IsNullOrEmpty(filter) || h.Contains(filter, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+            if (items.Count == 0)
+            {
+                HistoryPageList.Items.Add("No browsing history yet.");
+                return;
+            }
+            foreach (var h in items)
+            {
+                HistoryPageList.Items.Add(h);
+            }
+        }
+
+        private void RefreshSettingsPage()
+        {
+            _updatingSettingsUi = true;
             try
             {
-                var themeCombo = new ComboBox { Header = "Theme", SelectedIndex = RootGrid.RequestedTheme == ElementTheme.Dark ? 1 : 0 };
-                themeCombo.Items.Add("Light");
-                themeCombo.Items.Add("Dark");
-
-                var crashToggle = new ToggleSwitch
-                {
-                    Header = "Opt-in local crash diagnostics (REL-7)",
-                    IsOn = CrashTelemetryService.IsOptedIn,
-                    OnContent = "Enabled (local minidumps only)",
-                    OffContent = "Disabled",
-                };
-
+                SettingsThemeCombo.SelectedIndex = RootGrid.RequestedTheme == ElementTheme.Dark ? 1 : 0;
+                SettingsVerticalTabsToggle.IsOn = VerticalTabsPanel.Visibility == Visibility.Visible;
+                SettingsCrashToggle.IsOn = CrashTelemetryService.IsOptedIn;
                 bool sandboxed = ServoCapi.servo_capi_is_sandboxing_supported();
-                var statusText = new TextBlock
-                {
-                    Text = $"Developer Preview · OS Renderer Sandbox: {(sandboxed ? "Supported" : "Not available on Windows (mitigations only)")}",
-                    TextWrapping = TextWrapping.Wrap,
-                    FontSize = 12,
-                };
-
-                var panel = new StackPanel { Spacing = 12 };
-                panel.Children.Add(themeCombo);
-                panel.Children.Add(crashToggle);
-                panel.Children.Add(statusText);
-
-                var dialog = new ContentDialog
-                {
-                    Title = "Browser Settings",
-                    Content = panel,
-                    PrimaryButtonText = "Apply",
-                    CloseButtonText = "Cancel",
-                    XamlRoot = RootGrid.XamlRoot,
-                };
-
-                if (await dialog.ShowAsync() == ContentDialogResult.Primary)
-                {
-                    CrashTelemetryService.IsOptedIn = crashToggle.IsOn;
-                    bool dark = themeCombo.SelectedIndex == 1;
-                    RootGrid.RequestedTheme = dark ? ElementTheme.Dark : ElementTheme.Light;
-                    foreach (var host in _tabs.Values)
-                    {
-                        host.NotifyTheme(dark);
-                    }
-                }
+                SettingsAboutText.Text = $"Servo Browser (WinUI 3 + Gecko/Servo C API)\nOS Renderer Sandbox: {(sandboxed ? "Supported" : "Mitigations active")}\nProfile & logs: {System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ServoBrowser")}";
             }
             finally
             {
-                _modalOpen = false;
-                UpdateViewportBounds();
+                _updatingSettingsUi = false;
             }
+        }
+
+        private void OnLibraryClick(object sender, RoutedEventArgs e) => OpenInternalPage("servo://history");
+        private void OnHistoryClick(object sender, RoutedEventArgs e) => OpenInternalPage("servo://history");
+        private void OnBookmarksClick(object sender, RoutedEventArgs e) => OpenInternalPage("servo://bookmarks");
+        private void OnSettingsClick(object sender, RoutedEventArgs e) => OpenInternalPage("servo://settings");
+
+        private void OnNewTabSearchSubmitted(AutoSuggestBox sender, AutoSuggestBoxQuerySubmittedEventArgs args)
+        {
+            string query = (args.ChosenSuggestion as string ?? args.QueryText ?? string.Empty).Trim();
+            if (string.IsNullOrEmpty(query)) return;
+
+            bool looksLikeUrl = query.Contains("://", StringComparison.Ordinal) ||
+                (!query.Contains(' ') && (query.Contains('.') || query.StartsWith("localhost", StringComparison.OrdinalIgnoreCase)));
+            if (looksLikeUrl || query.StartsWith("servo://", StringComparison.OrdinalIgnoreCase))
+            {
+                NavigateActiveTab(query);
+                return;
+            }
+
+            string prefix = (NewTabEngineCombo.SelectedItem as ComboBoxItem)?.Tag as string
+                ?? "https://duckduckgo.com/html/?q=";
+            NavigateActiveTab(prefix + Uri.EscapeDataString(query));
+        }
+
+        private void OnQuickLinkClick(object sender, RoutedEventArgs e)
+        {
+            if (sender is Button btn && btn.Tag is string url)
+            {
+                NavigateActiveTab(url);
+            }
+        }
+
+        private void OnBookmarksSearchChanged(object sender, TextChangedEventArgs e) => RefreshBookmarksPage();
+
+        private void OnBookmarkPageItemClick(object sender, ItemClickEventArgs e)
+        {
+            if (e.ClickedItem is string url && !url.StartsWith("No bookmarks", StringComparison.Ordinal))
+            {
+                NavigateActiveTab(url);
+            }
+        }
+
+        private void OnHistorySearchChanged(object sender, TextChangedEventArgs e) => RefreshHistoryPage();
+
+        private void OnHistoryPageItemClick(object sender, ItemClickEventArgs e)
+        {
+            if (e.ClickedItem is string url && !url.StartsWith("No browsing", StringComparison.Ordinal))
+            {
+                NavigateActiveTab(url);
+            }
+        }
+
+        private void OnClearHistoryClick(object sender, RoutedEventArgs e)
+        {
+            _dataService.ClearHistory();
+            RefreshHistoryPage();
+        }
+
+        private void OnSettingsThemeChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (_updatingSettingsUi) return;
+            bool dark = SettingsThemeCombo.SelectedIndex == 1;
+            RootGrid.RequestedTheme = dark ? ElementTheme.Dark : ElementTheme.Light;
+            foreach (var host in _tabs.Values)
+            {
+                host.NotifyTheme(dark);
+            }
+        }
+
+        private void OnSettingsVerticalTabsToggled(object sender, RoutedEventArgs e)
+        {
+            if (_updatingSettingsUi) return;
+            bool wantVertical = SettingsVerticalTabsToggle.IsOn;
+            bool isVertical = VerticalTabsPanel.Visibility == Visibility.Visible;
+            if (wantVertical != isVertical)
+            {
+                OnToggleVerticalTabsClick(sender, e);
+            }
+        }
+
+        private void OnSettingsCrashToggled(object sender, RoutedEventArgs e)
+        {
+            if (_updatingSettingsUi) return;
+            CrashTelemetryService.IsOptedIn = SettingsCrashToggle.IsOn;
+        }
+
+        private void OnOpenLogsFolderClick(object sender, RoutedEventArgs e)
+        {
+            string dir = System.IO.Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "ServoBrowser");
+            System.IO.Directory.CreateDirectory(dir);
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = dir,
+                UseShellExecute = true,
+            });
         }
 
         private void OnViewportClicked()
@@ -664,9 +877,23 @@ namespace ServoBrowser.WinUI
 
         private bool IsTextInputFocused()
         {
-            return _modalOpen
-                || Omnibox.FocusState != FocusState.Unfocused
-                || FindTextBox.FocusState != FocusState.Unfocused;
+            if (_modalOpen) return true;
+            if (Omnibox.FocusState != FocusState.Unfocused || FindTextBox.FocusState != FocusState.Unfocused) return true;
+            if (RootGrid.XamlRoot == null) return false;
+            var focused = FocusManager.GetFocusedElement(RootGrid.XamlRoot);
+            return focused is TextBox || focused is AutoSuggestBox;
+        }
+
+        private static uint GetServoModifiers()
+        {
+            uint mod = 0;
+            if (Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Control).HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down))
+                mod |= ServoCapi.SERVO_MODIFIER_CONTROL;
+            if (Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Shift).HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down))
+                mod |= ServoCapi.SERVO_MODIFIER_SHIFT;
+            if (Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Menu).HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down))
+                mod |= ServoCapi.SERVO_MODIFIER_ALT;
+            return mod;
         }
 
         private void OnRootKeyDown(object sender, KeyRoutedEventArgs e)
@@ -678,15 +905,17 @@ namespace ServoBrowser.WinUI
                 return;
             }
 
-            var alt = Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Menu);
-            if (alt.HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down))
+            uint mods = GetServoModifiers();
+            bool isAlt = (mods & ServoCapi.SERVO_MODIFIER_ALT) != 0;
+            bool isCtrl = (mods & ServoCapi.SERVO_MODIFIER_CONTROL) != 0;
+            bool isShift = (mods & ServoCapi.SERVO_MODIFIER_SHIFT) != 0;
+
+            if (isAlt)
             {
                 if (e.Key == VirtualKey.Left) { _activeHost?.GoBack(); e.Handled = true; return; }
                 if (e.Key == VirtualKey.Right) { _activeHost?.GoForward(); e.Handled = true; return; }
             }
 
-            var ctrl = Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Control);
-            bool isCtrl = ctrl.HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down);
             if (isCtrl)
             {
                 if (e.Key == VirtualKey.T)
@@ -694,14 +923,15 @@ namespace ServoBrowser.WinUI
                     CreateNewTab(HomeUrl);
                     e.Handled = true;
                 }
-                else if (e.Key == VirtualKey.N)
+                else if (e.Key == VirtualKey.N && isShift)
                 {
-                    var shift = Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Shift);
-                    if (shift.HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down))
-                    {
-                        CreateNewTab(HomeUrl, isPrivate: true);
-                        e.Handled = true;
-                    }
+                    CreateNewTab(HomeUrl, isPrivate: true);
+                    e.Handled = true;
+                }
+                else if (e.Key == VirtualKey.O && isShift)
+                {
+                    OpenInternalPage("servo://bookmarks");
+                    e.Handled = true;
                 }
                 else if (e.Key == VirtualKey.P)
                 {
@@ -715,19 +945,14 @@ namespace ServoBrowser.WinUI
                 }
                 else if (e.Key == VirtualKey.W && BrowserTabView.SelectedItem is TabViewItem activeTab)
                 {
-                    if (_tabs.TryGetValue(activeTab, out var host))
-                    {
-                        _tabs.Remove(activeTab);
-                        if (_activeHost == host) _activeHost = null;
-                        host.Dispose();
-                    }
-                    BrowserTabView.TabItems.Remove(activeTab);
-                    if (BrowserTabView.TabItems.Count == 0) Close();
+                    CloseTabItem(activeTab);
                     e.Handled = true;
                 }
                 else if (e.Key == VirtualKey.Tab && BrowserTabView.TabItems.Count > 1)
                 {
-                    int next = (BrowserTabView.SelectedIndex + 1) % BrowserTabView.TabItems.Count;
+                    int next = isShift
+                        ? (BrowserTabView.SelectedIndex - 1 + BrowserTabView.TabItems.Count) % BrowserTabView.TabItems.Count
+                        : (BrowserTabView.SelectedIndex + 1) % BrowserTabView.TabItems.Count;
                     BrowserTabView.SelectedIndex = next;
                     e.Handled = true;
                 }
@@ -738,7 +963,7 @@ namespace ServoBrowser.WinUI
                 }
                 else if (e.Key == VirtualKey.H)
                 {
-                    OnLibraryClick(sender, e);
+                    OpenInternalPage("servo://history");
                     e.Handled = true;
                 }
                 else if (e.Key == VirtualKey.L)
@@ -766,24 +991,20 @@ namespace ServoBrowser.WinUI
                     SetActiveZoom(1.0f);
                     e.Handled = true;
                 }
-                else if (e.Key == VirtualKey.D)
+                else if (e.Key == VirtualKey.D && isShift)
                 {
-                    var shift = Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Shift);
-                    if (shift.HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down))
-                    {
-                        _activeHost?.DumpDiagnostics();
-                        e.Handled = true;
-                    }
+                    _activeHost?.DumpDiagnostics();
+                    e.Handled = true;
                 }
                 if (e.Handled) return;
             }
 
-            if (!IsTextInputFocused() && _activeHost != null)
+            if (!IsTextInputFocused() && _activeHost != null && !_activeHost.Session.IsInternalPage)
             {
-                string keyName = VirtualKeyToWebKey(e.Key);
+                var (keyName, codeName) = VirtualKeyToWebKeyAndCode(e.Key, isCtrl);
                 if (!string.IsNullOrEmpty(keyName))
                 {
-                    _activeHost.SendKeyEvent(ServoCapi.SERVO_KEY_EVENT_DOWN, keyName, e.KeyStatus.WasKeyDown);
+                    _activeHost.SendKeyEvent(ServoCapi.SERVO_KEY_EVENT_DOWN, keyName, codeName, mods, e.KeyStatus.WasKeyDown);
                     e.Handled = true;
                 }
             }
@@ -791,46 +1012,63 @@ namespace ServoBrowser.WinUI
 
         private void OnRootKeyUp(object sender, KeyRoutedEventArgs e)
         {
-            if (IsTextInputFocused() || _activeHost == null) return;
-            string keyName = VirtualKeyToWebKey(e.Key);
+            if (IsTextInputFocused() || _activeHost == null || _activeHost.Session.IsInternalPage) return;
+            uint mods = GetServoModifiers();
+            bool isCtrl = (mods & ServoCapi.SERVO_MODIFIER_CONTROL) != 0;
+            var (keyName, codeName) = VirtualKeyToWebKeyAndCode(e.Key, isCtrl);
             if (!string.IsNullOrEmpty(keyName))
             {
-                _activeHost.SendKeyEvent(ServoCapi.SERVO_KEY_EVENT_UP, keyName, false);
+                _activeHost.SendKeyEvent(ServoCapi.SERVO_KEY_EVENT_UP, keyName, codeName, mods, false);
                 e.Handled = true;
             }
         }
 
         private void OnRootCharacterReceived(UIElement sender, CharacterReceivedRoutedEventArgs e)
         {
-            if (IsTextInputFocused() || _activeHost == null) return;
-            var ctrl = Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Control);
-            if (ctrl.HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down)) return;
+            if (IsTextInputFocused() || _activeHost == null || _activeHost.Session.IsInternalPage) return;
+            uint mods = GetServoModifiers();
+            if ((mods & ServoCapi.SERVO_MODIFIER_CONTROL) != 0) return;
 
             char ch = e.Character;
             if (!char.IsControl(ch))
             {
-                _activeHost.SendKeyEvent(ServoCapi.SERVO_KEY_EVENT_DOWN, ch.ToString(), false);
+                string s = ch.ToString();
+                _activeHost.SendKeyEvent(ServoCapi.SERVO_KEY_EVENT_DOWN, s, s, mods, false);
                 e.Handled = true;
             }
         }
 
-        private static string VirtualKeyToWebKey(VirtualKey key) => key switch
+        private static (string key, string code) VirtualKeyToWebKeyAndCode(VirtualKey key, bool isCtrl)
         {
-            VirtualKey.Back => "Backspace",
-            VirtualKey.Tab => "Tab",
-            VirtualKey.Enter => "Enter",
-            VirtualKey.Escape => "Escape",
-            VirtualKey.PageUp => "PageUp",
-            VirtualKey.PageDown => "PageDown",
-            VirtualKey.End => "End",
-            VirtualKey.Home => "Home",
-            VirtualKey.Left => "ArrowLeft",
-            VirtualKey.Up => "ArrowUp",
-            VirtualKey.Right => "ArrowRight",
-            VirtualKey.Down => "ArrowDown",
-            VirtualKey.Delete => "Delete",
-            _ => string.Empty,
-        };
+            if (isCtrl && key >= VirtualKey.A && key <= VirtualKey.Z)
+            {
+                char ch = (char)('a' + (key - VirtualKey.A));
+                char upper = char.ToUpperInvariant(ch);
+                return (ch.ToString(), $"Key{upper}");
+            }
+            if (isCtrl && key >= VirtualKey.Number0 && key <= VirtualKey.Number9)
+            {
+                char d = (char)('0' + (key - VirtualKey.Number0));
+                return (d.ToString(), $"Digit{d}");
+            }
+            return key switch
+            {
+                VirtualKey.Back => ("Backspace", "Backspace"),
+                VirtualKey.Tab => ("Tab", "Tab"),
+                VirtualKey.Enter => ("Enter", "Enter"),
+                VirtualKey.Escape => ("Escape", "Escape"),
+                VirtualKey.PageUp => ("PageUp", "PageUp"),
+                VirtualKey.PageDown => ("PageDown", "PageDown"),
+                VirtualKey.End => ("End", "End"),
+                VirtualKey.Home => ("Home", "Home"),
+                VirtualKey.Left => ("ArrowLeft", "ArrowLeft"),
+                VirtualKey.Up => ("ArrowUp", "ArrowUp"),
+                VirtualKey.Right => ("ArrowRight", "ArrowRight"),
+                VirtualKey.Down => ("ArrowDown", "ArrowDown"),
+                VirtualKey.Delete => ("Delete", "Delete"),
+                _ => (string.Empty, string.Empty),
+            };
+        }
 
         private void OnWindowClosed(object sender, WindowEventArgs args)
         {

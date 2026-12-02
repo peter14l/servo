@@ -243,6 +243,7 @@ namespace ServoBrowser.WinUI.Controls
         public event Action<TabSession, string>? StatusTextChanged;
         public event Action? ViewportClicked;
         public event Action<string, int, Action<bool>>? PermissionRequested;
+        public event Action<float>? ZoomDeltaRequested;
 
         public ServoViewportHost(nint parentHwnd, DispatcherQueue dispatcher, TabSession session, string initialUrl, float scale, nint newWebViewRequest = default)
         {
@@ -627,6 +628,11 @@ namespace ServoBrowser.WinUI.Controls
                     if (_webview != nint.Zero)
                     {
                         short delta = (short)((wParam.ToInt64() >> 16) & 0xFFFF);
+                        if (msg == WM_MOUSEWHEEL && (GetKeyState(0x11) < 0))
+                        {
+                            ZoomDeltaRequested?.Invoke(delta > 0 ? 0.1f : -0.1f);
+                            return 0;
+                        }
                         double scaled = (delta / 120.0) * 40.0;
                         double dx = msg == WM_MOUSEHWHEEL ? -scaled : 0.0;
                         double dy = msg == WM_MOUSEWHEEL ? scaled : 0.0;

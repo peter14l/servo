@@ -171,6 +171,14 @@ namespace ServoBrowser.WinUI
                 respond(granted);
             };
 
+            host.ZoomDeltaRequested += delta =>
+            {
+                if (host == _activeHost)
+                {
+                    SetActiveZoom(host.GetZoom() + delta);
+                }
+            };
+
             host.NewTabRequested += request =>
             {
                 CreateNewTab(string.Empty, request);
@@ -728,6 +736,7 @@ namespace ServoBrowser.WinUI
             if (_activeHost == null) return;
             float clamped = Math.Clamp(zoom, 0.5f, 3.0f);
             _activeHost.SetZoom(clamped);
+            StatusTextBlock.Text = $"Zoom: {Math.Round(clamped * 100)}%";
         }
 
         private void OnMenuNewTabClick(object sender, RoutedEventArgs e) => CreateNewTab(HomeUrl);

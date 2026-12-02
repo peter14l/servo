@@ -81,6 +81,25 @@ namespace ServoBrowser.WinUI.Controls
       return !!(this.offsetWidth || this.offsetHeight || this.getClientRects().length);
     };
   }
+  if (typeof HTMLMediaElement !== 'undefined' && HTMLMediaElement.prototype.play) {
+    var origPlay = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function() {
+      try {
+        var p = origPlay.apply(this, arguments);
+        if (p && typeof p.catch === 'function') {
+          return p.catch(function(err) {
+            if (err && err.name === 'NotSupportedError') {
+              return Promise.reject(new DOMException(err.message || 'Autoplay blocked', 'NotAllowedError'));
+            }
+            return Promise.reject(err);
+          });
+        }
+        return p;
+      } catch (e) {
+        return Promise.reject(e);
+      }
+    };
+  }
   // CSS Scroll Anchoring polyfill strictly scoped to Instagram DM threads (/direct/t/)
   // so prepending older messages or sending a text never catapults the viewport upward.
   (function initDmScrollAnchor() {

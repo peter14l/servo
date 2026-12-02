@@ -130,11 +130,14 @@ namespace ServoBrowser.WinUI
                     ServoCapi.servo_preferences_set_bool(prefs, "dom_gamepad_enabled", true);
                     ServoCapi.servo_preferences_set_bool(prefs, "dom_exec_command_enabled", true);
                     ServoCapi.servo_preferences_set_bool(prefs, "dom_web_animations_enabled", true);
+                    ServoCapi.servo_preferences_set_bool(prefs, "dom_geolocation_enabled", true);
+                    ServoCapi.servo_preferences_set_bool(prefs, "dom_allow_scripts_to_close_windows", true);
                     ServoCapi.servo_preferences_set_bool(prefs, "layout_columns_enabled", true);
                     ServoCapi.servo_preferences_set_bool(prefs, "layout_container_queries_enabled", true);
+                    ServoCapi.servo_preferences_set_bool(prefs, "layout_css_ellipse_corners_enabled", true);
                     ServoCapi.servo_preferences_set_bool(prefs, "layout_variable_fonts_enabled", true);
                     ServoCapi.servo_preferences_set_bool(prefs, "layout_writing_mode_enabled", true);
-                    ServoCapi.servo_preferences_set_bool(prefs, "media_glvideo_enabled", true);
+                    ServoCapi.servo_preferences_set_bool(prefs, "media_glvideo_enabled", false);
                     ServoCapi.servo_preferences_set_bool(prefs, "perf_thread_boost_enabled", true);
 
                     if (ServoCapi.servo_builder_set_preferences(builder, prefs) != 0)

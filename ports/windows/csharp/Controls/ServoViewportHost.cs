@@ -201,6 +201,17 @@ namespace ServoBrowser.WinUI.Controls
     attach();
   })();
   if (location.hostname === 'github.com') {
+    (function injectGhGridFix() {
+      var addCss = function() {
+        if (!document.head || document.getElementById('servo-gh-grid-fix')) return;
+        var st = document.createElement('style');
+        st.id = 'servo-gh-grid-fix';
+        st.textContent = '[class*=ProductUI__surface] > *, [class*=FeatureGridVisual__content] { min-width: 0 !important; max-width: 100% !important; } [class*=FeatureGridVisual__image] { max-width: 100% !important; width: 100% !important; height: auto !important; object-position: 0% 0% !important; }';
+        document.head.appendChild(st);
+      };
+      if (document.head) addCss();
+      else document.addEventListener('DOMContentLoaded', addCss, { once: true });
+    })();
     setTimeout(function() {
       try {
         var nodes = document.querySelectorAll('[class*=Intro__][style*=opacity], [class*=Primer_Brand__][style*=opacity]');

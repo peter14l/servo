@@ -87,17 +87,17 @@ namespace ServoBrowser.WinUI
                 nint prefs = ServoCapi.servo_preferences_create();
                 if (prefs != nint.Zero)
                 {
-                    // Guardrails from GEMINI.md & main.cpp: bound SpiderMonkey heap and
-                    // disable compacting/incremental GC stalls on heavy SPAs.
-                    ServoCapi.servo_preferences_set_i64(prefs, "js_mem_max", 1024);
-                    ServoCapi.servo_preferences_set_bool(prefs, "js_mem_gc_incremental_enabled", false);
-                    ServoCapi.servo_preferences_set_bool(prefs, "js_mem_gc_per_zone_enabled", false);
-                    ServoCapi.servo_preferences_set_bool(prefs, "js_mem_gc_compacting_enabled", false);
-                    ServoCapi.servo_preferences_set_i64(prefs, "js_mem_gc_high_frequency_high_limit_mb", 512);
-                    ServoCapi.servo_preferences_set_i64(prefs, "js_mem_gc_high_frequency_low_limit_mb", 128);
-                    ServoCapi.servo_preferences_set_i64(prefs, "js_mem_gc_malloc_threshold_base_mb", 64);
-                    ServoCapi.servo_preferences_set_i64(prefs, "js_mem_gc_urgent_threshold_mb", 32);
-                    ServoCapi.servo_preferences_set_i64(prefs, "session_history_max_length", 5);
+                    // Guardrails from GEMINI.md: bound SpiderMonkey heap & session history,
+                    // and enable incremental/per-zone/compacting GC to prevent multi-GB bloat.
+                    ServoCapi.servo_preferences_set_i64(prefs, "js_mem_max", 512);
+                    ServoCapi.servo_preferences_set_bool(prefs, "js_mem_gc_incremental_enabled", true);
+                    ServoCapi.servo_preferences_set_bool(prefs, "js_mem_gc_per_zone_enabled", true);
+                    ServoCapi.servo_preferences_set_bool(prefs, "js_mem_gc_compacting_enabled", true);
+                    ServoCapi.servo_preferences_set_i64(prefs, "js_mem_gc_high_frequency_high_limit_mb", 256);
+                    ServoCapi.servo_preferences_set_i64(prefs, "js_mem_gc_high_frequency_low_limit_mb", 64);
+                    ServoCapi.servo_preferences_set_i64(prefs, "js_mem_gc_malloc_threshold_base_mb", 32);
+                    ServoCapi.servo_preferences_set_i64(prefs, "js_mem_gc_urgent_threshold_mb", 16);
+                    ServoCapi.servo_preferences_set_i64(prefs, "session_history_max_length", 2);
 
                     // Match desktop Firefox persona (SpiderMonkey) so Google, Bing, and GitHub
                     // serve full modern layouts and assets instead of legacy fallback pages.

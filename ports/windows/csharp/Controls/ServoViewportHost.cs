@@ -200,6 +200,18 @@ namespace ServoBrowser.WinUI.Controls
     }
     attach();
   })();
+  if (location.hostname === 'github.com') {
+    setTimeout(function() {
+      try {
+        var nodes = document.querySelectorAll('[class*=Intro__][style*=opacity], [class*=Primer_Brand__][style*=opacity]');
+        for (var i = 0; i < nodes.length; i++) {
+          if (getComputedStyle(nodes[i]).opacity === '0') {
+            nodes[i].style.opacity = '1';
+          }
+        }
+      } catch (e) {}
+    }, 1800);
+  }
 })();
 ";
         private const uint WS_POPUP = 0x80000000u;

@@ -86,18 +86,68 @@ namespace ServoBrowser.WinUI.Services
             SaveStore();
         }
 
-        public IEnumerable<string> GetSuggestions(string query)
+        public sealed record OmniboxSuggestion(string Display, string ActionValue, bool IsCommand = false)
+        {
+            public override string ToString() => Display;
+        }
+
+        public IEnumerable<OmniboxSuggestion> GetSuggestions(string query)
         {
             if (string.IsNullOrWhiteSpace(query))
             {
-                return _store.Bookmarks.Take(5);
+                return _store.Bookmarks.Take(5).Select(FormatUrlSuggestion);
             }
 
             return _store.Bookmarks
                 .Concat(_store.History)
                 .Distinct(StringComparer.OrdinalIgnoreCase)
-                .Where(u => u.Contains(query, StringComparison.OrdinalIgnoreCase))
+                .Select(FormatUrlSuggestion)
+                .Where(s => s.Display.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                            s.ActionValue.Contains(query, StringComparison.OrdinalIgnoreCase))
                 .Take(8);
+        }
+
+        private static OmniboxSuggestion FormatUrlSuggestion(string url)
+        {
+            if (!Uri.TryCreate(url, UriKind.Absolute, out var uri))
+            {
+                return new OmniboxSuggestion(url, url);
+            }
+
+            string host = uri.Host.StartsWith("www.", StringComparison.OrdinalIgnoreCase)
+                ? uri.Host.Substring(4)
+                : uri.Host;
+
+            // Extract clean search query from Google, DuckDuckGo, Bing, YouTube, GitHub search URLs.
+            string? searchQuery = ExtractSearchQuery(uri);
+            if (!string.IsNullOrWhiteSpace(searchQuery))
+            {
+                return new OmniboxSuggestion($"{searchQuery} — {host}", url);
+            }
+
+            string path = uri.AbsolutePath == "/" ? string.Empty : uri.AbsolutePath.TrimEnd('/');
+            string display = $"{host}{path}";
+            if (display.Length > 72) display = display.Substring(0, 69) + "...";
+            return new OmniboxSuggestion(display, url);
+        }
+
+        private static string? ExtractSearchQuery(Uri uri)
+        {
+            if (string.IsNullOrEmpty(uri.Query)) return null;
+            string host = uri.Host.ToLowerInvariant();
+            bool isSearch = host.Contains("google.") || host.Contains("duckduckgo.") ||
+                            host.Contains("bing.") || host.Contains("youtube.") || host.Contains("github.");
+            if (!isSearch) return null;
+
+            foreach (var part in uri.Query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries))
+            {
+                var kv = part.Split('=', 2);
+                if (kv.Length == 2 && (kv[0] == "q" || kv[0] == "search_query"))
+                {
+                    return Uri.UnescapeDataString(kv[1].Replace('+', ' '));
+                }
+            }
+            return null;
         }
 
         private BrowserStore LoadStore()

@@ -312,7 +312,7 @@ namespace ServoBrowser.WinUI
             ReloadIcon.Glyph = session.IsLoading ? "\uE711" : "\uE72C";
             LoadProgressBar.Visibility = session.IsLoading ? Visibility.Visible : Visibility.Collapsed;
             PrivateBadge.Visibility = session.IsPrivate ? Visibility.Visible : Visibility.Collapsed;
-            Omnibox.PlaceholderText = session.IsPrivate ? "Private search or enter website name" : "Search or enter website name";
+            Omnibox.PlaceholderText = session.IsPrivate ? "Private search, URL, or > for commands" : "Search, enter URL, or type > for commands";
             UpdateSecurityIcon(session);
         }
 
@@ -480,10 +480,93 @@ namespace ServoBrowser.WinUI
             return "https://duckduckgo.com/html/?q=" + Uri.EscapeDataString(trimmed);
         }
 
+        private static readonly (string Label, string CommandKey)[] MasterCommands =
+        {
+            ("> New Tab (Ctrl+T)", "new_tab"),
+            ("> New Private Tab (Ctrl+Shift+N)", "private_tab"),
+            ("> Bookmarks (Ctrl+Shift+O)", "bookmarks"),
+            ("> History (Ctrl+H)", "history"),
+            ("> Settings", "settings"),
+            ("> Toggle Vertical Tabs", "vertical_tabs"),
+            ("> Switch to Dark Mode", "dark_mode"),
+            ("> Switch to Light Mode", "light_mode"),
+            ("> Find in Page (Ctrl+F)", "find"),
+            ("> Reload Page (Ctrl+R)", "reload"),
+            ("> Go Back (Alt+Left)", "back"),
+            ("> Go Forward (Alt+Right)", "forward"),
+            ("> Zoom In (Ctrl++)", "zoom_in"),
+            ("> Zoom Out (Ctrl+-)", "zoom_out"),
+            ("> Reset Zoom 100% (Ctrl+0)", "zoom_reset"),
+            ("> Print Page (Ctrl+P)", "print"),
+            ("> View Page Source (Ctrl+U)", "source"),
+            ("> Dump Diagnostics (Ctrl+Shift+D)", "diagnostics"),
+            ("> Clear Browsing History", "clear_history"),
+            ("> Close Tab (Ctrl+W)", "close_tab"),
+        };
+
         private void OnOmniboxQuerySubmitted(AutoSuggestBox sender, AutoSuggestBoxQuerySubmittedEventArgs args)
         {
-            string query = args.ChosenSuggestion as string ?? args.QueryText;
+            if (args.ChosenSuggestion is BrowserDataService.OmniboxSuggestion suggestion)
+            {
+                if (suggestion.IsCommand)
+                {
+                    ExecuteMasterCommand(suggestion.ActionValue);
+                    Omnibox.Text = _activeHost?.Session.Url ?? string.Empty;
+                    return;
+                }
+                NavigateActiveTab(suggestion.ActionValue);
+                return;
+            }
+
+            string query = (args.QueryText ?? string.Empty).Trim();
+            if (query.StartsWith(">", StringComparison.Ordinal))
+            {
+                string term = query.Substring(1).Trim();
+                var match = MasterCommands.FirstOrDefault(c => c.Label.Contains(term, StringComparison.OrdinalIgnoreCase));
+                if (!string.IsNullOrEmpty(match.CommandKey))
+                {
+                    ExecuteMasterCommand(match.CommandKey);
+                    Omnibox.Text = _activeHost?.Session.Url ?? string.Empty;
+                    return;
+                }
+            }
             NavigateActiveTab(query);
+        }
+
+        private void ExecuteMasterCommand(string cmd)
+        {
+            switch (cmd)
+            {
+                case "new_tab": CreateNewTab(HomeUrl); break;
+                case "private_tab": CreateNewTab(HomeUrl, isPrivate: true); break;
+                case "bookmarks": OpenInternalPage("servo://bookmarks"); break;
+                case "history": OpenInternalPage("servo://history"); break;
+                case "settings": OpenInternalPage("servo://settings"); break;
+                case "vertical_tabs": OnToggleVerticalTabsClick(this, new RoutedEventArgs()); break;
+                case "dark_mode":
+                    RootGrid.RequestedTheme = ElementTheme.Dark;
+                    foreach (var h in _tabs.Values) h.NotifyTheme(true);
+                    break;
+                case "light_mode":
+                    RootGrid.RequestedTheme = ElementTheme.Light;
+                    foreach (var h in _tabs.Values) h.NotifyTheme(false);
+                    break;
+                case "find": OnToggleFindClick(this, new RoutedEventArgs()); break;
+                case "reload": _activeHost?.Reload(); break;
+                case "back": _activeHost?.GoBack(); break;
+                case "forward": _activeHost?.GoForward(); break;
+                case "zoom_in": if (_activeHost != null) SetActiveZoom(_activeHost.GetZoom() + 0.1f); break;
+                case "zoom_out": if (_activeHost != null) SetActiveZoom(_activeHost.GetZoom() - 0.1f); break;
+                case "zoom_reset": SetActiveZoom(1.0f); break;
+                case "print": _activeHost?.PrintPage(); break;
+                case "source": OnViewSourceClick(this, new RoutedEventArgs()); break;
+                case "diagnostics": _activeHost?.DumpDiagnostics(); break;
+                case "clear_history": _dataService.ClearHistory(); RefreshHistoryPage(); break;
+                case "close_tab":
+                    if (BrowserTabView.SelectedItem is TabViewItem tab) CloseTabItem(tab);
+                    break;
+            }
+            ViewportFocusSink.Focus(FocusState.Programmatic);
         }
 
         private void NavigateActiveTab(string rawInput)
@@ -515,7 +598,31 @@ namespace ServoBrowser.WinUI
         {
             if (args.Reason == AutoSuggestionBoxTextChangeReason.UserInput)
             {
-                sender.ItemsSource = _dataService.GetSuggestions(sender.Text).ToList();
+                string text = (sender.Text ?? string.Empty).Trim();
+                var list = new List<BrowserDataService.OmniboxSuggestion>();
+                if (text.StartsWith(">", StringComparison.Ordinal))
+                {
+                    string term = text.Substring(1).Trim();
+                    foreach (var c in MasterCommands)
+                    {
+                        if (string.IsNullOrEmpty(term) || c.Label.Contains(term, StringComparison.OrdinalIgnoreCase))
+                        {
+                            list.Add(new BrowserDataService.OmniboxSuggestion(c.Label, c.CommandKey, IsCommand: true));
+                        }
+                    }
+                }
+                else
+                {
+                    list.AddRange(_dataService.GetSuggestions(text));
+                    if (text.Length >= 2)
+                    {
+                        foreach (var c in MasterCommands.Where(c => c.Label.Contains(text, StringComparison.OrdinalIgnoreCase)).Take(3))
+                        {
+                            list.Add(new BrowserDataService.OmniboxSuggestion(c.Label, c.CommandKey, IsCommand: true));
+                        }
+                    }
+                }
+                sender.ItemsSource = list;
             }
         }
 

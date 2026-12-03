@@ -88,9 +88,7 @@ use crate::accessibility::{AccessibilityContext, AccessibilityDamageMap, Accessi
 use crate::context::{CachedImageOrError, ImageResolver, LayoutContext};
 use crate::display_list::{DisplayListBuilder, HitTest, PaintTimingHandler, StackingContextTree};
 use crate::dom::NodeExt;
-use crate::fragment_tree::{
-    BoxFragment, ContainingBlockCalculation, Fragment, FragmentFlags, Tag,
-};
+use crate::fragment_tree::{BoxFragment, Fragment, FragmentFlags, Tag};
 use crate::geom::PhysicalPoint;
 use crate::query::{
     BoxAreaInclusion, find_character_offset_in_fragment_descendants, get_the_text_steps,
@@ -1535,7 +1533,7 @@ impl LayoutThread {
                 if let Some(new_origin) = find_fragment_origin_by_tag(
                     &fragment_tree.root_fragments,
                     anchor_tag,
-                    self.into(),
+                    self,
                     0,
                 ) {
                     let delta_y = (new_origin.y - old_origin.y).to_f32_px();
@@ -1824,7 +1822,7 @@ impl LayoutThread {
             };
             find_scroll_anchor_candidate(
                 &old_tree.root_fragments,
-                self.into(),
+                self,
                 scroll_y,
                 viewport_h,
                 0,
@@ -1841,7 +1839,7 @@ const MAX_SCROLL_ANCHOR_DEPTH: usize = 128;
 
 fn find_scroll_anchor_candidate(
     fragments: &[Fragment],
-    containing_block_calc: ContainingBlockCalculation<'_>,
+    layout_thread: &LayoutThread,
     scroll_y: Au,
     viewport_height: Au,
     depth: usize,
@@ -1855,7 +1853,7 @@ fn find_scroll_anchor_candidate(
             Fragment::Box(box_fragment) | Fragment::Float(box_fragment) => {
                 if let Some(candidate) = find_anchor_in_box(
                     box_fragment,
-                    containing_block_calc,
+                    layout_thread,
                     scroll_y,
                     viewport_bottom,
                     depth,
@@ -1866,7 +1864,7 @@ fn find_scroll_anchor_candidate(
             Fragment::Positioning(pos_fragment) => {
                 if let Some(candidate) = find_scroll_anchor_candidate(
                     &pos_fragment.children,
-                    containing_block_calc,
+                    layout_thread,
                     scroll_y,
                     viewport_height,
                     depth + 1,
@@ -1878,7 +1876,7 @@ fn find_scroll_anchor_candidate(
                 let box_fragment = layout_root.inner_box_fragment();
                 if let Some(candidate) = find_anchor_in_box(
                     &box_fragment,
-                    containing_block_calc,
+                    layout_thread,
                     scroll_y,
                     viewport_bottom,
                     depth,
@@ -1894,7 +1892,7 @@ fn find_scroll_anchor_candidate(
 
 fn find_anchor_in_box(
     box_fragment: &BoxFragment,
-    containing_block_calc: ContainingBlockCalculation<'_>,
+    layout_thread: &LayoutThread,
     scroll_y: Au,
     viewport_bottom: Au,
     depth: usize,
@@ -1902,11 +1900,11 @@ fn find_anchor_in_box(
     if box_fragment.style().get_box().position == Position::Fixed {
         return None;
     }
-    let rect = box_fragment.cumulative_content_box_rect(containing_block_calc);
+    let rect = box_fragment.cumulative_content_box_rect(layout_thread.into());
     let in_viewport = rect.max_y() > scroll_y && rect.min_y() < viewport_bottom;
     if let Some(child_anchor) = find_scroll_anchor_candidate(
         &box_fragment.children,
-        containing_block_calc,
+        layout_thread,
         scroll_y,
         viewport_bottom - scroll_y,
         depth + 1,
@@ -1929,7 +1927,7 @@ fn find_anchor_in_box(
 fn find_fragment_origin_by_tag(
     fragments: &[Fragment],
     target: Tag,
-    containing_block_calc: ContainingBlockCalculation<'_>,
+    layout_thread: &LayoutThread,
     depth: usize,
 ) -> Option<PhysicalPoint<Au>> {
     if depth >= MAX_SCROLL_ANCHOR_DEPTH {
@@ -1944,14 +1942,14 @@ fn find_fragment_origin_by_tag(
                 if box_fragment.base.tag == Some(target) {
                     return Some(
                         box_fragment
-                            .cumulative_content_box_rect(containing_block_calc)
+                            .cumulative_content_box_rect(layout_thread.into())
                             .origin,
                     );
                 }
                 if let Some(origin) = find_fragment_origin_by_tag(
                     &box_fragment.children,
                     target,
-                    containing_block_calc,
+                    layout_thread,
                     depth + 1,
                 ) {
                     return Some(origin);
@@ -1961,7 +1959,7 @@ fn find_fragment_origin_by_tag(
                 if let Some(origin) = find_fragment_origin_by_tag(
                     &pos_fragment.children,
                     target,
-                    containing_block_calc,
+                    layout_thread,
                     depth + 1,
                 ) {
                     return Some(origin);
@@ -1975,14 +1973,14 @@ fn find_fragment_origin_by_tag(
                 if box_fragment.base.tag == Some(target) {
                     return Some(
                         box_fragment
-                            .cumulative_content_box_rect(containing_block_calc)
+                            .cumulative_content_box_rect(layout_thread.into())
                             .origin,
                     );
                 }
                 if let Some(origin) = find_fragment_origin_by_tag(
                     &box_fragment.children,
                     target,
-                    containing_block_calc,
+                    layout_thread,
                     depth + 1,
                 ) {
                     return Some(origin);

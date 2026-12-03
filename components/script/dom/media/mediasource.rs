@@ -10,6 +10,7 @@ use js::rust::HandleObject;
 use script_bindings::reflector::reflect_dom_object_with_proto;
 use servo_media::ServoMedia;
 use servo_media::SupportsMediaType;
+use stylo_atoms::Atom;
 
 use crate::dom::bindings::codegen::Bindings::MediaSourceBinding::{
     EndOfStreamError, MediaSourceMethods, ReadyState,
@@ -104,7 +105,7 @@ impl MediaSource {
             .media_element_task_source()
             .queue(task!(media_source_open: move |cx| {
                 let this = this.root();
-                this.upcast::<EventTarget>().fire_event(cx, atom!("sourceopen"));
+                this.upcast::<EventTarget>().fire_event(cx, Atom::from("sourceopen"));
             }));
         true
     }
@@ -125,7 +126,7 @@ impl MediaSource {
             .media_element_task_source()
             .queue(task!(media_source_close: move |cx| {
                 let this = this.root();
-                this.upcast::<EventTarget>().fire_event(cx, atom!("sourceclose"));
+                this.upcast::<EventTarget>().fire_event(cx, Atom::from("sourceclose"));
             }));
     }
 
@@ -138,7 +139,7 @@ impl MediaSource {
                 .media_element_task_source()
                 .queue(task!(media_source_reopen: move |cx| {
                     let this = this.root();
-                    this.upcast::<EventTarget>().fire_event(cx, atom!("sourceopen"));
+                    this.upcast::<EventTarget>().fire_event(cx, Atom::from("sourceopen"));
                 }));
         }
     }
@@ -245,7 +246,7 @@ impl MediaSourceMethods<crate::DomTypeHolder> for MediaSource {
             .media_element_task_source()
             .queue(task!(media_source_ended: move |cx| {
                 let this = this.root();
-                this.upcast::<EventTarget>().fire_event(cx, atom!("sourceended"));
+                this.upcast::<EventTarget>().fire_event(cx, Atom::from("sourceended"));
             }));
         Ok(())
     }

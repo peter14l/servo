@@ -8,6 +8,7 @@ use dom_struct::dom_struct;
 use js::context::JSContext;
 use script_bindings::cell::DomRefCell;
 use script_bindings::reflector::reflect_dom_object_with_proto;
+use stylo_atoms::Atom;
 
 use crate::dom::bindings::buffer_source::get_buffer_source_copy;
 use crate::dom::bindings::codegen::Bindings::MediaSourceBinding::ReadyState;
@@ -109,11 +110,11 @@ impl SourceBuffer {
                 let this = this.root();
                 this.updating.set(false);
                 if success {
-                    this.upcast::<EventTarget>().fire_event(cx, atom!("update"));
+                    this.upcast::<EventTarget>().fire_event(cx, Atom::from("update"));
                 } else {
                     this.upcast::<EventTarget>().fire_event(cx, atom!("error"));
                 }
-                this.upcast::<EventTarget>().fire_event(cx, atom!("updateend"));
+                this.upcast::<EventTarget>().fire_event(cx, Atom::from("updateend"));
             }));
     }
 }
@@ -217,7 +218,7 @@ impl SourceBufferMethods<crate::DomTypeHolder> for SourceBuffer {
             .media_element_task_source()
             .queue(task!(source_buffer_update_start: move |cx| {
                 let this = this.root();
-                this.upcast::<EventTarget>().fire_event(cx, atom!("updatestart"));
+                this.upcast::<EventTarget>().fire_event(cx, Atom::from("updatestart"));
             }));
 
         let pushed = self.media_source.push_buffer_data(self.track_id, bytes);
@@ -242,7 +243,7 @@ impl SourceBufferMethods<crate::DomTypeHolder> for SourceBuffer {
                 .queue(task!(source_buffer_abort: move |cx| {
                     let this = this.root();
                     this.upcast::<EventTarget>().fire_event(cx, atom!("abort"));
-                    this.upcast::<EventTarget>().fire_event(cx, atom!("updateend"));
+                    this.upcast::<EventTarget>().fire_event(cx, Atom::from("updateend"));
                 }));
         }
         self.append_window_start.set(0.0);
@@ -280,7 +281,7 @@ impl SourceBufferMethods<crate::DomTypeHolder> for SourceBuffer {
             .media_element_task_source()
             .queue(task!(source_buffer_remove_start: move |cx| {
                 let this = this.root();
-                this.upcast::<EventTarget>().fire_event(cx, atom!("updatestart"));
+                this.upcast::<EventTarget>().fire_event(cx, Atom::from("updatestart"));
             }));
 
         self.queue_update_events(true);

@@ -6,6 +6,7 @@ use dom_struct::dom_struct;
 use js::context::JSContext;
 use script_bindings::cell::DomRefCell;
 use script_bindings::reflector::reflect_dom_object_with_proto;
+use stylo_atoms::Atom;
 
 use crate::dom::bindings::codegen::Bindings::SourceBufferListBinding::SourceBufferListMethods;
 use crate::dom::bindings::inheritance::Castable;
@@ -50,7 +51,7 @@ impl SourceBufferList {
             .media_element_task_source()
             .queue(task!(source_buffer_list_add: move |cx| {
                 let this = this.root();
-                this.upcast::<EventTarget>().fire_event(cx, atom!("addsourcebuffer"));
+                this.upcast::<EventTarget>().fire_event(cx, Atom::from("addsourcebuffer"));
             }));
     }
 
@@ -64,7 +65,7 @@ impl SourceBufferList {
                 .media_element_task_source()
                 .queue(task!(source_buffer_list_remove: move |cx| {
                     let this = this.root();
-                    this.upcast::<EventTarget>().fire_event(cx, atom!("removesourcebuffer"));
+                    this.upcast::<EventTarget>().fire_event(cx, Atom::from("removesourcebuffer"));
                 }));
             true
         } else {

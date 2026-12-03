@@ -52,6 +52,7 @@ use servo_config::opts::{self, DiagnosticsLogging, DiagnosticsLoggingOption};
 use servo_config::pref;
 use servo_url::ServoUrl;
 use style::animation::DocumentAnimationSet;
+use style::computed_values::position::T as Position;
 use style::context::{
     QuirksMode, RegisteredSpeculativePainter, RegisteredSpeculativePainters, SharedStyleContext,
 };
@@ -87,6 +88,10 @@ use crate::accessibility::{AccessibilityContext, AccessibilityDamageMap, Accessi
 use crate::context::{CachedImageOrError, ImageResolver, LayoutContext};
 use crate::display_list::{DisplayListBuilder, HitTest, PaintTimingHandler, StackingContextTree};
 use crate::dom::NodeExt;
+use crate::fragment_tree::{
+    BoxFragment, ContainingBlockCalculation, Fragment, FragmentFlags, Tag,
+};
+use crate::geom::PhysicalPoint;
 use crate::query::{
     BoxAreaInclusion, find_character_offset_in_fragment_descendants, get_the_text_steps,
     process_box_area_request, process_box_areas_request, process_client_rect_request,
@@ -235,6 +240,11 @@ pub struct LayoutThread {
 
     /// See [Layout::force_accessibility_update()].
     force_accessibility_update_if_active: Cell<bool>,
+
+    /// Pending scroll anchor `(tag, old_document_origin, root_scroll_id)` captured
+    /// before replacing the `FragmentTree` during reflow, used to adjust preserved
+    /// scroll offsets when layout shifts content above the viewport.
+    pending_scroll_anchor: RefCell<Option<(Tag, PhysicalPoint<Au>, ExternalScrollId)>>,
 
     /// Accessibility action requests which have arrived from assistive technology since the last
     /// reflow, in chronological order.
@@ -884,6 +894,7 @@ impl LayoutThread {
             accessibility_tree: Default::default(),
             force_accessibility_update_if_active: Cell::new(false),
             pending_accessibility_actions: RefCell::new(vec![]),
+            pending_scroll_anchor: RefCell::new(None),
             web_font_finished_loading_callback: Arc::new(web_font_finished_loading_callback)
                 as StylesheetWebFontLoadFinishedCallback,
         }
@@ -1447,6 +1458,7 @@ impl LayoutThread {
             run_layout()
         });
 
+        self.capture_pending_scroll_anchor();
         *self.fragment_tree.borrow_mut() = Some(fragment_tree);
 
         if self.debug.is_enabled(DiagnosticsLoggingOption::StyleTree) {
@@ -1515,12 +1527,31 @@ impl LayoutThread {
 
         // When a new StackingContextTree is built, it contains a freshly built
         // ScrollTree. We want to preserve any existing scroll offsets in that tree,
-        // adjusted by any new scroll constraints.
-        if let Some(old_scroll_offsets) = old_scroll_offsets {
+        // adjusted by any new scroll constraints and scroll anchoring.
+        if let Some(mut old_scroll_offsets) = old_scroll_offsets {
+            if let Some((anchor_tag, old_origin, root_scroll_id)) =
+                self.pending_scroll_anchor.borrow_mut().take()
+            {
+                if let Some(new_origin) = find_fragment_origin_by_tag(
+                    &fragment_tree.root_fragments,
+                    anchor_tag,
+                    self.into(),
+                    0,
+                ) {
+                    let delta_y = (new_origin.y - old_origin.y).to_f32_px();
+                    if delta_y.abs() > 0.5 {
+                        if let Some(offset) = old_scroll_offsets.get_mut(&root_scroll_id) {
+                            offset.y = (offset.y + delta_y).max(0.0);
+                        }
+                    }
+                }
+            }
             new_stacking_context_tree
                 .paint_info
                 .scroll_tree
                 .set_all_scroll_offsets(&old_scroll_offsets);
+        } else {
+            self.pending_scroll_anchor.borrow_mut().take();
         }
 
         if self.debug.is_enabled(DiagnosticsLoggingOption::ScrollTree) {
@@ -1755,6 +1786,212 @@ impl LayoutThread {
         );
         self.need_containing_block_calculation.set(false)
     }
+
+    /// Capture a scroll-anchoring candidate from the current `FragmentTree` before it is
+    /// replaced by a new layout, if the root viewport is currently scrolled.
+    fn capture_pending_scroll_anchor(&self) {
+        if self.pending_scroll_anchor.borrow().is_some() {
+            return;
+        }
+        let (root_scroll_id, scroll_offset, viewport_height) = {
+            let stacking_context_tree = self.stacking_context_tree.borrow();
+            let Some(sct) = stacking_context_tree.as_ref() else {
+                return;
+            };
+            let root_node = sct
+                .paint_info
+                .scroll_tree
+                .get_node(sct.paint_info.root_scroll_node_id);
+            let (Some(root_scroll_id), Some(scroll_offset)) =
+                (root_node.external_id(), root_node.offset())
+            else {
+                return;
+            };
+            let viewport_height = sct.paint_info.viewport_details.layout_size().height;
+            (root_scroll_id, scroll_offset, viewport_height)
+        };
+
+        if scroll_offset.y <= 0.5 {
+            return;
+        }
+
+        let scroll_y = Au::from_f32_px(scroll_offset.y);
+        let viewport_h = Au::from_f32_px(viewport_height);
+        let candidate = {
+            let fragment_tree = self.fragment_tree.borrow();
+            let Some(old_tree) = fragment_tree.as_ref() else {
+                return;
+            };
+            find_scroll_anchor_candidate(
+                &old_tree.root_fragments,
+                self.into(),
+                scroll_y,
+                viewport_h,
+                0,
+            )
+        };
+
+        if let Some((tag, origin)) = candidate {
+            *self.pending_scroll_anchor.borrow_mut() = Some((tag, origin, root_scroll_id));
+        }
+    }
+}
+
+const MAX_SCROLL_ANCHOR_DEPTH: usize = 128;
+
+fn find_scroll_anchor_candidate(
+    fragments: &[Fragment],
+    containing_block_calc: ContainingBlockCalculation<'_>,
+    scroll_y: Au,
+    viewport_height: Au,
+    depth: usize,
+) -> Option<(Tag, PhysicalPoint<Au>)> {
+    if depth >= MAX_SCROLL_ANCHOR_DEPTH {
+        return None;
+    }
+    let viewport_bottom = scroll_y + viewport_height;
+    for fragment in fragments {
+        match fragment {
+            Fragment::Box(box_fragment) | Fragment::Float(box_fragment) => {
+                if let Some(candidate) = find_anchor_in_box(
+                    box_fragment,
+                    containing_block_calc,
+                    scroll_y,
+                    viewport_bottom,
+                    depth,
+                ) {
+                    return Some(candidate);
+                }
+            },
+            Fragment::Positioning(pos_fragment) => {
+                if let Some(candidate) = find_scroll_anchor_candidate(
+                    &pos_fragment.children,
+                    containing_block_calc,
+                    scroll_y,
+                    viewport_height,
+                    depth + 1,
+                ) {
+                    return Some(candidate);
+                }
+            },
+            Fragment::LayoutRoot(layout_root) => {
+                let box_fragment = layout_root.inner_box_fragment();
+                if let Some(candidate) = find_anchor_in_box(
+                    &box_fragment,
+                    containing_block_calc,
+                    scroll_y,
+                    viewport_bottom,
+                    depth,
+                ) {
+                    return Some(candidate);
+                }
+            },
+            _ => {},
+        }
+    }
+    None
+}
+
+fn find_anchor_in_box(
+    box_fragment: &BoxFragment,
+    containing_block_calc: ContainingBlockCalculation<'_>,
+    scroll_y: Au,
+    viewport_bottom: Au,
+    depth: usize,
+) -> Option<(Tag, PhysicalPoint<Au>)> {
+    if box_fragment.style().get_box().position == Position::Fixed {
+        return None;
+    }
+    let rect = box_fragment.cumulative_content_box_rect(containing_block_calc);
+    let in_viewport = rect.max_y() > scroll_y && rect.min_y() < viewport_bottom;
+    if let Some(child_anchor) = find_scroll_anchor_candidate(
+        &box_fragment.children,
+        containing_block_calc,
+        scroll_y,
+        viewport_bottom - scroll_y,
+        depth + 1,
+    ) {
+        return Some(child_anchor);
+    }
+    if in_viewport &&
+        !box_fragment
+            .base
+            .flags
+            .contains(FragmentFlags::IS_ROOT_ELEMENT)
+    {
+        if let Some(tag) = box_fragment.base.tag {
+            return Some((tag, rect.origin));
+        }
+    }
+    None
+}
+
+fn find_fragment_origin_by_tag(
+    fragments: &[Fragment],
+    target: Tag,
+    containing_block_calc: ContainingBlockCalculation<'_>,
+    depth: usize,
+) -> Option<PhysicalPoint<Au>> {
+    if depth >= MAX_SCROLL_ANCHOR_DEPTH {
+        return None;
+    }
+    for fragment in fragments {
+        match fragment {
+            Fragment::Box(box_fragment) | Fragment::Float(box_fragment) => {
+                if box_fragment.style().get_box().position == Position::Fixed {
+                    continue;
+                }
+                if box_fragment.base.tag == Some(target) {
+                    return Some(
+                        box_fragment
+                            .cumulative_content_box_rect(containing_block_calc)
+                            .origin,
+                    );
+                }
+                if let Some(origin) = find_fragment_origin_by_tag(
+                    &box_fragment.children,
+                    target,
+                    containing_block_calc,
+                    depth + 1,
+                ) {
+                    return Some(origin);
+                }
+            },
+            Fragment::Positioning(pos_fragment) => {
+                if let Some(origin) = find_fragment_origin_by_tag(
+                    &pos_fragment.children,
+                    target,
+                    containing_block_calc,
+                    depth + 1,
+                ) {
+                    return Some(origin);
+                }
+            },
+            Fragment::LayoutRoot(layout_root) => {
+                let box_fragment = layout_root.inner_box_fragment();
+                if box_fragment.style().get_box().position == Position::Fixed {
+                    continue;
+                }
+                if box_fragment.base.tag == Some(target) {
+                    return Some(
+                        box_fragment
+                            .cumulative_content_box_rect(containing_block_calc)
+                            .origin,
+                    );
+                }
+                if let Some(origin) = find_fragment_origin_by_tag(
+                    &box_fragment.children,
+                    target,
+                    containing_block_calc,
+                    depth + 1,
+                ) {
+                    return Some(origin);
+                }
+            },
+            _ => {},
+        }
+    }
+    None
 }
 
 fn to_accessibility_damage_map<'dom>(

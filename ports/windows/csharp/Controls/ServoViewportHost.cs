@@ -212,17 +212,83 @@ namespace ServoBrowser.WinUI.Controls
       if (document.head) addCss();
       else document.addEventListener('DOMContentLoaded', addCss, { once: true });
     })();
-    setTimeout(function() {
+  }
+  (function setupScrollRevealFallback() {
+    if (typeof IntersectionObserver !== 'function') return;
+    var observed = typeof WeakSet === 'function' ? new WeakSet() : null;
+    function shouldReveal(el) {
+      if (!el || el.nodeType !== 1) return false;
+      if (el.hasAttribute('hidden') || el.getAttribute('aria-hidden') === 'true') return false;
+      var role = el.getAttribute('role');
+      if (role === 'tooltip' || role === 'menu' || role === 'dialog') return false;
+      var cs = getComputedStyle(el);
+      if (cs.opacity !== '0' || cs.display === 'none' || cs.visibility === 'hidden') return false;
+      var cls = typeof el.className === 'string' ? el.className : '';
+      return el.style.opacity === '0' ||
+        (cs.animationName && cs.animationName !== 'none') ||
+        (cs.transitionProperty && cs.transitionProperty !== 'none' && cs.transitionProperty !== 'all') ||
+        /Intro__|Primer_Brand__|reveal|fade|animate/i.test(cls) ||
+        el.hasAttribute('data-aos');
+    }
+    function revealIfStuck(el) {
+      setTimeout(function() {
+        try {
+          if (!el.isConnected) return;
+          var cs = getComputedStyle(el);
+          if (cs.opacity === '0' && cs.display !== 'none' && cs.visibility !== 'hidden') {
+            if (!el.style.transition) el.style.transition = 'opacity 0.25s ease-out';
+            el.style.opacity = '1';
+          }
+        } catch (e) {}
+      }, 350);
+    }
+    var io = new IntersectionObserver(function(entries) {
+      for (var i = 0; i < entries.length; i++) {
+        if (entries[i].isIntersecting) {
+          var target = entries[i].target;
+          io.unobserve(target);
+          revealIfStuck(target);
+        }
+      }
+    }, { threshold: 0.01 });
+    function scan(root) {
       try {
-        var nodes = document.querySelectorAll('[class*=Intro__][style*=opacity], [class*=Primer_Brand__][style*=opacity]');
-        for (var i = 0; i < nodes.length; i++) {
-          if (getComputedStyle(nodes[i]).opacity === '0') {
-            nodes[i].style.opacity = '1';
+        var list = (root || document).querySelectorAll('[style*=opacity], [class*=Intro__], [class*=Primer_Brand__], [data-aos], [class*=reveal], [class*=fade]');
+        for (var i = 0; i < list.length; i++) {
+          var el = list[i];
+          if (observed && observed.has(el)) continue;
+          if (shouldReveal(el)) {
+            if (observed) observed.add(el);
+            io.observe(el);
           }
         }
       } catch (e) {}
-    }, 1800);
-  }
+    }
+    var scanPending = false;
+    function scheduleScan() {
+      if (scanPending) return;
+      scanPending = true;
+      requestAnimationFrame(function() {
+        scanPending = false;
+        scan(document);
+      });
+    }
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', scheduleScan, { once: true });
+    } else {
+      scheduleScan();
+    }
+    var mo = new MutationObserver(scheduleScan);
+    function attachMo() {
+      if (document.body) {
+        mo.observe(document.body, { childList: true, subtree: true });
+        scheduleScan();
+      } else {
+        setTimeout(attachMo, 200);
+      }
+    }
+    attachMo();
+  })();
 })();
 ";
         private const uint WS_POPUP = 0x80000000u;

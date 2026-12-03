@@ -42,32 +42,147 @@ namespace ServoBrowser.WinUI.Controls
     DummyMediaSource.isTypeSupported = function() { return false; };
     DummyMediaSource.prototype.addSourceBuffer = function() { throw new DOMException('Not supported', 'NotSupportedError'); };
     window.MediaSource = DummyMediaSource;
+  } else {
+    // Servo's MSE backend currently pushes all tracks into a single stream, which stalls
+    // multi-track fMP4 (Instagram Reels / YouTube); force progressive MP4 fallback.
+    try { window.MediaSource.isTypeSupported = function() { return false; }; } catch (e) {}
   }
-  if (typeof window.ShadyCSS === 'undefined') {
+  if (typeof window.WebKitMediaSource !== 'undefined') {
+    try { window.WebKitMediaSource.isTypeSupported = function() { return false; }; } catch (e) {}
+  }
+  (function installShadyCssTrap() {
     var noop = function() {};
-    window.ShadyCSS = {
-      nativeCss: true, nativeShadow: true,
-      prepareTemplate: noop, prepareTemplateStyles: noop, prepareTemplateDom: noop,
-      styleElement: noop, styleSubtree: noop, styleDocument: noop,
-      getComputedStyleValue: function(el, prop) { return getComputedStyle(el).getPropertyValue(prop); }
-    };
-  }
-  if (typeof Element !== 'undefined' && !Element.prototype.animate) {
-    Element.prototype.animate = function(keyframes) {
+    var emptyStr = function() { return ''; };
+    function setupShadyCSS(obj) {
+      if (!obj || typeof obj !== 'object') obj = {};
+      if (typeof obj.prepareTemplate !== 'function') obj.prepareTemplate = noop;
+      if (typeof obj.prepareTemplateStyles !== 'function') obj.prepareTemplateStyles = noop;
+      if (typeof obj.prepareTemplateDom !== 'function') obj.prepareTemplateDom = noop;
+      if (typeof obj.styleElement !== 'function') obj.styleElement = noop;
+      if (typeof obj.styleSubtree !== 'function') obj.styleSubtree = noop;
+      if (typeof obj.styleDocument !== 'function') obj.styleDocument = noop;
+      if (typeof obj.getComputedStyleValue !== 'function') {
+        obj.getComputedStyleValue = function(el, prop) {
+          try { return getComputedStyle(el).getPropertyValue(prop); } catch (e) { return emptyStr(); }
+        };
+      }
+      if (typeof obj.flush !== 'function') obj.flush = noop;
+      if (typeof obj.flushCustomStyles !== 'function') obj.flushCustomStyles = noop;
+      if (obj.nativeShadow === undefined) obj.nativeShadow = true;
+      if (obj.nativeCss === undefined) obj.nativeCss = true;
+      if (!obj.ScopingShim) {
+        obj.ScopingShim = {
+          prepareTemplate: noop, prepareTemplateStyles: noop, prepareTemplateDom: noop,
+          styleElement: noop, styleSubtree: noop, styleDocument: noop,
+          flush: noop, flushCustomStyles: noop, getComputedStyleValue: emptyStr
+        };
+      }
+      if (!obj.CustomStyleInterface) {
+        obj.CustomStyleInterface = { addCustomStyle: noop };
+      }
+      return obj;
+    }
+    if (!window.__shadycss_trap_installed) {
+      window.__shadycss_trap_installed = true;
+      var _currentShady = setupShadyCSS(window.ShadyCSS || {});
       try {
-        var last = Array.isArray(keyframes) ? keyframes[keyframes.length - 1] : null;
-        if (last && typeof last === 'object') {
-          if ('opacity' in last) this.style.opacity = last.opacity;
-          if ('transform' in last) this.style.transform = last.transform;
+        Object.defineProperty(window, 'ShadyCSS', {
+          configurable: true, enumerable: true,
+          get: function() { return _currentShady; },
+          set: function(val) { _currentShady = setupShadyCSS(val); }
+        });
+      } catch (e) { window.ShadyCSS = _currentShady; }
+    }
+    if (typeof window.customElements !== 'undefined' && !window.customElements.polyfillWrapFlushCallback) {
+      window.customElements.polyfillWrapFlushCallback = function(fn) { fn(); };
+    }
+  })();
+  if (typeof Element !== 'undefined') {
+    Element.prototype.animate = function(keyframes, options) {
+      var el = this;
+      var duration = typeof options === 'number' ? options : (options && typeof options.duration === 'number' ? options.duration : 300);
+      var delay = options && typeof options.delay === 'number' ? options.delay : 0;
+      var easing = (options && options.easing) || 'ease';
+      var fill = (options && options.fill) || 'none';
+      var firstFrame = null;
+      var lastFrame = null;
+      try {
+        if (Array.isArray(keyframes) && keyframes.length > 0) {
+          firstFrame = keyframes[0];
+          lastFrame = keyframes[keyframes.length - 1];
+        } else if (keyframes && typeof keyframes === 'object') {
+          firstFrame = {};
+          lastFrame = {};
+          var keys = Object.keys(keyframes);
+          for (var i = 0; i < keys.length; i++) {
+            var k = keys[i];
+            if (k === 'offset' || k === 'easing' || k === 'composite') continue;
+            var v = keyframes[k];
+            if (Array.isArray(v) && v.length > 0) {
+              firstFrame[k] = v[0];
+              lastFrame[k] = v[v.length - 1];
+            } else if (v !== undefined) {
+              lastFrame[k] = v;
+            }
+          }
         }
       } catch (e) {}
-      var done = Promise.resolve();
-      var noop = function() {};
-      return {
-        finished: done, ready: done, playState: 'finished',
-        cancel: noop, finish: noop, pause: noop, play: noop, reverse: noop,
-        addEventListener: noop, removeEventListener: noop, onfinish: null, oncancel: null
+      var applyFrame = function(frame) {
+        if (!frame || typeof frame !== 'object') return;
+        var props = Object.keys(frame);
+        for (var j = 0; j < props.length; j++) {
+          var p = props[j];
+          if (p === 'offset' || p === 'easing' || p === 'composite') continue;
+          try { el.style[p] = String(frame[p]); } catch (e) {}
+        }
       };
+      var state = 'running';
+      var listeners = {};
+      var resolveFinished;
+      var finishedPromise = new Promise(function(res) { resolveFinished = res; });
+      var animObj = {
+        finished: finishedPromise,
+        ready: Promise.resolve(),
+        get playState() { return state; },
+        cancel: function() { state = 'idle'; if (animObj.oncancel) animObj.oncancel({}); resolveFinished(animObj); },
+        finish: function() { state = 'finished'; applyFrame(lastFrame); if (animObj.onfinish) animObj.onfinish({}); resolveFinished(animObj); },
+        pause: function() { state = 'paused'; },
+        play: function() { state = 'running'; },
+        reverse: function() {},
+        addEventListener: function(t, fn) { (listeners[t] = listeners[t] || []).push(fn); },
+        removeEventListener: function(t, fn) { if (listeners[t]) listeners[t] = listeners[t].filter(function(f) { return f !== fn; }); },
+        onfinish: null,
+        oncancel: null
+      };
+      if (firstFrame && duration > 0) applyFrame(firstFrame);
+      var totalMs = Math.max(0, duration + delay);
+      var startRun = function() {
+        if (state !== 'running') return;
+        if (duration > 0 && lastFrame) {
+          try {
+            el.style.transition = 'all ' + duration + 'ms ' + easing + (delay > 0 ? ' ' + delay + 'ms' : '');
+          } catch (e) {}
+        }
+        applyFrame(lastFrame);
+        setTimeout(function() {
+          if (state === 'idle') return;
+          state = 'finished';
+          if (fill === 'none' && duration > 0) {
+            try { el.style.transition = ''; } catch (e) {}
+          }
+          if (typeof animObj.onfinish === 'function') { try { animObj.onfinish({}); } catch (e) {} }
+          if (listeners.finish) {
+            for (var m = 0; m < listeners.finish.length; m++) { try { listeners.finish[m]({}); } catch (e) {} }
+          }
+          resolveFinished(animObj);
+        }, totalMs);
+      };
+      if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(function() { requestAnimationFrame(startRun); });
+      } else {
+        setTimeout(startRun, 16);
+      }
+      return animObj;
     };
   }
   if (typeof Element !== 'undefined' && !Element.prototype.getAnimations) {

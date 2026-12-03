@@ -8,6 +8,7 @@ use dom_struct::dom_struct;
 use js::context::JSContext;
 use js::rust::HandleObject;
 use script_bindings::reflector::reflect_dom_object_with_proto;
+use script_bindings::script_runtime::temp_cx;
 use servo_media::ServoMedia;
 use servo_media::SupportsMediaType;
 use stylo_atoms::Atom;
@@ -35,7 +36,6 @@ pub(crate) struct MediaSource {
     eventtarget: EventTarget,
     source_buffers: Dom<SourceBufferList>,
     active_source_buffers: Dom<SourceBufferList>,
-    #[no_trace]
     #[ignore_malloc_size_of = "WebIDL enum"]
     ready_state: Cell<ReadyState>,
     duration: Cell<f64>,
@@ -162,8 +162,8 @@ impl MediaSourceMethods<crate::DomTypeHolder> for MediaSource {
         cx: &mut JSContext,
         window: &Window,
         proto: Option<HandleObject>,
-    ) -> Fallible<DomRoot<MediaSource>> {
-        Ok(MediaSource::new_with_proto(cx, &window.global(), proto))
+    ) -> DomRoot<MediaSource> {
+        MediaSource::new_with_proto(cx, &window.global(), proto)
     }
 
     /// <https://w3c.github.io/media-source/#dom-mediasource-sourcebuffers>
@@ -202,7 +202,8 @@ impl MediaSourceMethods<crate::DomTypeHolder> for MediaSource {
     }
 
     /// <https://w3c.github.io/media-source/#dom-mediasource-addsourcebuffer>
-    fn AddSourceBuffer(&self, cx: &mut JSContext, type_: DOMString) -> Fallible<DomRoot<SourceBuffer>> {
+    #[expect(unsafe_code)]
+    fn AddSourceBuffer(&self, type_: DOMString) -> Fallible<DomRoot<SourceBuffer>> {
         if type_.is_empty() {
             return Err(Error::Type(c"Empty MIME type".to_owned()));
         }
@@ -215,7 +216,8 @@ impl MediaSourceMethods<crate::DomTypeHolder> for MediaSource {
         let track_id = self.next_track_id.get();
         self.next_track_id.set(track_id + 1);
 
-        let buffer = SourceBuffer::new(cx, &self.global(), self, type_, track_id);
+        let mut cx = unsafe { temp_cx() };
+        let buffer = SourceBuffer::new(&mut cx, &self.global(), self, type_, track_id);
         self.source_buffers.add(&buffer);
         self.active_source_buffers.add(&buffer);
         Ok(buffer)
@@ -271,7 +273,7 @@ impl MediaSourceMethods<crate::DomTypeHolder> for MediaSource {
     }
 
     /// <https://w3c.github.io/media-source/#dom-mediasource-istypesupported>
-    fn IsTypeSupported(_global: &GlobalScope, type_: DOMString) -> bool {
+    fn IsTypeSupported(_window: &Window, type_: DOMString) -> bool {
         Self::is_type_supported(&type_.str())
     }
 

@@ -8,6 +8,7 @@ use dom_struct::dom_struct;
 use js::context::JSContext;
 use script_bindings::cell::DomRefCell;
 use script_bindings::reflector::reflect_dom_object_with_proto;
+use script_bindings::script_runtime::temp_cx;
 use stylo_atoms::Atom;
 
 use crate::dom::bindings::buffer_source::get_buffer_source_copy;
@@ -33,7 +34,6 @@ pub(crate) struct SourceBuffer {
     eventtarget: EventTarget,
     media_source: Dom<MediaSource>,
     mime_type: DomRefCell<DOMString>,
-    #[no_trace]
     #[ignore_malloc_size_of = "WebIDL enum"]
     mode: Cell<AppendMode>,
     updating: Cell<bool>,
@@ -139,19 +139,21 @@ impl SourceBufferMethods<crate::DomTypeHolder> for SourceBuffer {
     }
 
     /// <https://w3c.github.io/media-source/#dom-sourcebuffer-buffered>
-    fn GetBuffered(&self, cx: &mut JSContext) -> Fallible<DomRoot<TimeRanges>> {
+    #[expect(unsafe_code)]
+    fn GetBuffered(&self) -> Fallible<DomRoot<TimeRanges>> {
         if !self.media_source.is_attached_buffer(self) {
             return Err(Error::InvalidState(None));
         }
+        let mut cx = unsafe { temp_cx() };
         if let Some(player_ranges) = self.media_source.player_buffered() {
             return Ok(TimeRanges::new(
-                cx,
+                &mut cx,
                 self.global().as_window(),
                 player_ranges,
             ));
         }
         Ok(TimeRanges::new(
-            cx,
+            &mut cx,
             self.global().as_window(),
             self.buffered.borrow().clone(),
         ))

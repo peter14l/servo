@@ -96,6 +96,7 @@ use crate::dom::bindings::error::{
 use crate::dom::bindings::frozenarray::CachedFrozenArray;
 use crate::dom::bindings::inheritance::Castable;
 use crate::dom::bindings::refcounted::{Trusted, TrustedPromise};
+use crate::dom::media::mediasource::MediaSource;
 use crate::dom::bindings::root::{Dom, DomRoot, MutNullableDom};
 use crate::dom::bindings::settings_stack::{entry_global, incumbent_global};
 use crate::dom::bindings::str::DOMString;
@@ -200,6 +201,9 @@ pub(crate) struct GlobalScope {
 
     /// Timers (milliseconds) used by the Console API.
     console_timers: DomRefCell<HashMap<DOMString, Instant>>,
+
+    /// Object URLs registered for MediaSource instances via URL.createObjectURL.
+    media_source_urls: DomRefCell<HashMap<String, Dom<MediaSource>>>,
 
     /// For providing instructions to an optional devtools server.
     #[no_trace]
@@ -406,6 +410,7 @@ impl GlobalScope {
             indexeddb: Default::default(),
             worker_map: DomRefCell::new(HashMapTracedValues::new_fx()),
             console_timers: DomRefCell::new(Default::default()),
+            media_source_urls: DomRefCell::new(Default::default()),
             devtools_chan,
             mem_profiler_chan,
             time_profiler_chan,
@@ -457,6 +462,23 @@ impl GlobalScope {
             return message_ports.contains_key(port_id);
         }
         false
+    }
+
+    pub(crate) fn register_media_source_url(&self, url: String, media_source: &MediaSource) {
+        self.media_source_urls
+            .borrow_mut()
+            .insert(url, Dom::from_ref(media_source));
+    }
+
+    pub(crate) fn unregister_media_source_url(&self, url: &str) {
+        self.media_source_urls.borrow_mut().remove(url);
+    }
+
+    pub(crate) fn get_media_source_for_url(&self, url: &str) -> Option<DomRoot<MediaSource>> {
+        self.media_source_urls
+            .borrow()
+            .get(url)
+            .map(|ms| DomRoot::from_ref(&**ms))
     }
 
     fn with_timers<T>(&self, f: impl FnOnce(&OneshotTimers) -> T) -> T {

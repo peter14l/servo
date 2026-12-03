@@ -115,6 +115,14 @@ pub trait Player: Send + MediaInstance {
     fn playback_rate(&self) -> f64;
     fn push_data(&self, data: Vec<u8>) -> Result<(), PlayerError>;
     fn end_of_stream(&self) -> Result<(), PlayerError>;
+    /// Push a media segment from an MSE SourceBuffer into the player pipeline.
+    fn push_mse_data(&self, _track_id: usize, data: Vec<u8>) -> Result<(), PlayerError> {
+        self.push_data(data)
+    }
+    /// Signal end-of-stream from an attached MediaSource.
+    fn end_of_mse_stream(&self) -> Result<(), PlayerError> {
+        self.end_of_stream()
+    }
     /// Get the list of time ranges in seconds that have been buffered.
     fn buffered(&self) -> Vec<Range<f64>>;
     /// Set the stream to be played by the player.

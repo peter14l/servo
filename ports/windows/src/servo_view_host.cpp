@@ -416,15 +416,7 @@ static const char* s_appEnhancementsScript = R"JS(
             }
         }
 
-        // 2. MediaSource stub for video players
-        if (typeof window !== 'undefined' && typeof window.MediaSource === 'undefined') {
-            var DummyMediaSource = function() { this.sourceBuffers = []; this.activeSourceBuffers = []; this.readyState = 'closed'; };
-            DummyMediaSource.isTypeSupported = function() { return false; };
-            DummyMediaSource.prototype.addSourceBuffer = function() { throw new DOMException('Not supported', 'NotSupportedError'); };
-            DummyMediaSource.prototype.endOfStream = function() {};
-            window.MediaSource = DummyMediaSource;
-            window.WebKitMediaSource = DummyMediaSource;
-        }
+        // 2. Native MediaSource is now provided by Servo's DOM MSE implementation.
 
         // 3. Instagram DM hooks and chat scroller
         if (typeof location !== 'undefined' && location.hostname && /(^|\.)instagram\.com$/.test(location.hostname)) {

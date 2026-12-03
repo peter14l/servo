@@ -1148,9 +1148,9 @@
     "semantic_hash": "48b4880978119cebc3fda401c51d51c2"
   },
   "components/layout/layout_impl.rs": {
-    "mtime": 1793456483.6874006,
-    "ast_hash": "0dd18912423b0d76adc2a40b98507af1",
-    "semantic_hash": "0dd18912423b0d76adc2a40b98507af1"
+    "mtime": 1796287665.39694,
+    "ast_hash": "250c38b8c21ac7208081bac5592038e0",
+    "semantic_hash": ""
   },
   "components/layout/layout_root.rs": {
     "mtime": 1793456483.6874006,
@@ -3202,8 +3202,8 @@
     "semantic_hash": "f1434626a1605430c7360b3b93bf2765"
   },
   "components/script/dom/element/element.rs": {
-    "mtime": 1794757145.2652361,
-    "ast_hash": "da10ed7e30c79957966fe9b8122dc2e4",
+    "mtime": 1795927824.709742,
+    "ast_hash": "c135915095897c7164b168c2bdf0b676",
     "semantic_hash": ""
   },
   "components/script/dom/element/focus.rs": {
@@ -9421,14 +9421,14 @@
     "semantic_hash": ""
   },
   "ports/servoshell/desktop/headed_window.rs": {
-    "mtime": 1793456484.9274354,
-    "ast_hash": "dad2723c042c8923c7f0d83c003948ce",
+    "mtime": 1795863044.9690828,
+    "ast_hash": "6ceb318544cdc9386258b95665d74760",
     "semantic_hash": ""
   },
   "ports/servoshell/desktop/headless_window.rs": {
-    "mtime": 1793456484.9284408,
-    "ast_hash": "2c4d0d1ecdd0a62838386d1c47632bac",
-    "semantic_hash": "2c4d0d1ecdd0a62838386d1c47632bac"
+    "mtime": 1795863047.026824,
+    "ast_hash": "85ba953651f3428645de75f2ab5187ed",
+    "semantic_hash": ""
   },
   "ports/servoshell/desktop/keyutils.rs": {
     "mtime": 1793456484.9284408,
@@ -12126,13 +12126,13 @@
     "semantic_hash": ""
   },
   ".github/workflows/windows-browser.yml": {
-    "mtime": 1794385611.1116173,
-    "ast_hash": "ad75ab962b49f41d415384156c65791c",
+    "mtime": 1796196238.1108007,
+    "ast_hash": "fec90156cac883c70e437632ed89aa4e",
     "semantic_hash": ""
   },
   "ports/windows/csharp/ServoCapi.cs": {
-    "mtime": 1793459090.6406362,
-    "ast_hash": "bfdc705eae387452b989edd15275338b",
+    "mtime": 1796189514.813579,
+    "ast_hash": "7b9fb393ddf4738167c8966d874509e8",
     "semantic_hash": ""
   },
   "ports/windows/src/browser_window.cpp": {
@@ -12206,18 +12206,18 @@
     "semantic_hash": ""
   },
   "ports/windows/tests/test_browser_unit.cpp": {
-    "mtime": 1795699687.3391373,
-    "ast_hash": "31ab17dcf4db11a799bd901467f4dad5",
+    "mtime": 1795714006.9873474,
+    "ast_hash": "b4c676bda05bd86fd9dc40f234c60292",
     "semantic_hash": ""
   },
   "ports/windows/packaging/install.ps1": {
-    "mtime": 1795324138.9001217,
-    "ast_hash": "013845c643fcab4289a951823cbf73bc",
+    "mtime": 1795721960.207215,
+    "ast_hash": "a2984ffc31f15c8f9b142b9f039ba135",
     "semantic_hash": ""
   },
   "ports/windows/packaging/sign_and_package.ps1": {
-    "mtime": 1793456484.93698,
-    "ast_hash": "ddb0735b5276fc2f676b47ba0c7f3832",
+    "mtime": 1795714020.424161,
+    "ast_hash": "662b82585e945c729cfb719ea2733d87",
     "semantic_hash": ""
   },
   "ports/windows/packaging/uninstall.ps1": {
@@ -12376,8 +12376,8 @@
     "semantic_hash": ""
   },
   "docs/embedding/BROWSERD_PUBLIC_RELEASE_TRACKER.md": {
-    "mtime": 1795700281.93875,
-    "ast_hash": "eb3001da33f1c7e95567574009fe3a67",
+    "mtime": 1795861746.219094,
+    "ast_hash": "c4207be7b15ac5e54a0089426d6d0704",
     "semantic_hash": ""
   },
   "docs/embedding/OBSERVABILITY_EVIDENCE.md": {
@@ -12563,6 +12563,56 @@
   "docs/embedding/WINDOWS_FLUENT_UI_AND_RELEASE_PLAN.md": {
     "mtime": 1795699040.0343075,
     "ast_hash": "306b34b55194bc655f38c54aa640d23b",
+    "semantic_hash": ""
+  },
+  "ports/windows/csharp/App.xaml.cs": {
+    "mtime": 1796202912.5497234,
+    "ast_hash": "cd8698194e2f12f5d0e7027a9c004e3c",
+    "semantic_hash": ""
+  },
+  "ports/windows/csharp/Controls/ServoViewportHost.cs": {
+    "mtime": 1796287698.2247503,
+    "ast_hash": "0f188c5c75fad2d6952a97da65c4fe57",
+    "semantic_hash": ""
+  },
+  "ports/windows/csharp/MainWindow.xaml.cs": {
+    "mtime": 1796189984.855022,
+    "ast_hash": "9bdf1c67f38a3da36f1dc5cd744879df",
+    "semantic_hash": ""
+  },
+  "ports/windows/csharp/Models/TabSession.cs": {
+    "mtime": 1796189517.1316185,
+    "ast_hash": "5f1663e9dcacda5333d0207120636b9b",
+    "semantic_hash": ""
+  },
+  "ports/windows/csharp/Services/BrowserDataService.cs": {
+    "mtime": 1796189894.0685835,
+    "ast_hash": "958f88420c16e8a3e33357bfd8cfa71e",
+    "semantic_hash": ""
+  },
+  "ports/windows/csharp/Services/CrashTelemetryService.cs": {
+    "mtime": 1795774228.2332418,
+    "ast_hash": "2e50afbd707451b1a0a702b101decb99",
+    "semantic_hash": ""
+  },
+  "ports/windows/csharp/ServoBrowser.WinUI.csproj": {
+    "mtime": 1795869526.0212173,
+    "ast_hash": "526e6b8a1f248e8e2c1a2b645461fa6a",
+    "semantic_hash": ""
+  },
+  "ports/windows/tests/benchmark_windows_browser.ps1": {
+    "mtime": 1795714009.2685008,
+    "ast_hash": "1655864b8eb1ec27788913b67abe1503",
+    "semantic_hash": ""
+  },
+  "docs/embedding/WPT_STRICT_DELTA_6F9C59316B9.md": {
+    "mtime": 1795700212.9015555,
+    "ast_hash": "b2e8b529be4d4269b43cd914d0f3475e",
+    "semantic_hash": ""
+  },
+  "ports/windows/csharp/Assets/app_logo.png": {
+    "mtime": 1795319492.292948,
+    "ast_hash": "be905b7ac691acb1f9f57bfe1091a7df",
     "semantic_hash": ""
   }
 }

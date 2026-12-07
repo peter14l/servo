@@ -1,16 +1,16 @@
 {
   "source": "meta_expectations",
-  "timestamp": "2026-10-16T14:50:22.419614+00:00",
-  "total_meta_files": 18753,
-  "total_expectation_entries": 154583,
+  "timestamp": "2026-12-07T20:04:50.949299+00:00",
+  "total_meta_files": 18774,
+  "total_expectation_entries": 154588,
   "counts": {
-    "FAIL": 146721,
-    "ERROR": 2591,
+    "FAIL": 146705,
+    "ERROR": 2609,
     "NOTRUN": 2473,
-    "TIMEOUT": 2386,
+    "TIMEOUT": 2388,
     "": 226,
     "PRECONDITION_FAILED": 122,
-    "CRASH": 31,
+    "CRASH": 32,
     "[FAIL, PASS]": 20,
     "[PASS, FAIL]": 5,
     "[PASS, TIMEOUT]": 2,
@@ -23,14 +23,14 @@
   },
   "top_suites": {
     "css": {
-      "FAIL": 52342,
+      "FAIL": 52356,
       "TIMEOUT": 248,
       "NOTRUN": 209,
       "ERROR": 141,
       "[FAIL, PASS]": 11
     },
     "html": {
-      "FAIL": 27255,
+      "FAIL": 27223,
       "TIMEOUT": 1027,
       "NOTRUN": 570,
       "": 223,
@@ -69,15 +69,15 @@
       "FAIL": 2036,
       "ERROR": 2
     },
-    "mimesniff": {
-      "FAIL": 1928
-    },
     "fetch": {
-      "FAIL": 1415,
+      "FAIL": 1419,
       "NOTRUN": 272,
-      "ERROR": 138,
+      "ERROR": 148,
       "TIMEOUT": 82,
       "[FAIL, PASS]": 9
+    },
+    "mimesniff": {
+      "FAIL": 1928
     },
     "url": {
       "FAIL": 1820,
@@ -96,7 +96,7 @@
       "FAIL": 1325
     },
     "dom": {
-      "FAIL": 1239,
+      "FAIL": 1234,
       "ERROR": 27,
       "TIMEOUT": 25,
       "NOTRUN": 7,
@@ -116,14 +116,14 @@
       "CRASH": 1
     },
     "resource-timing": {
-      "FAIL": 814,
+      "FAIL": 813,
       "NOTRUN": 90,
       "TIMEOUT": 31,
-      "ERROR": 11,
+      "ERROR": 12,
       "CRASH": 1
     },
     "pointerevents": {
-      "FAIL": 750,
+      "FAIL": 751,
       "PRECONDITION_FAILED": 78,
       "TIMEOUT": 39,
       "NOTRUN": 27,

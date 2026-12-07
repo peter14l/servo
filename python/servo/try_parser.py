@@ -113,6 +113,21 @@ class JobConfig(object):
 def handle_preset(s: str) -> Optional[JobConfig]:
     s = s.lower()
 
+    # Pull-request gate: unit tests plus a sampled WPT run in one job.
+    # This must be checked before the generic "linux" match. Match exactly:
+    # "linux-pr" is a prefix of nothing else, but a substring match here would
+    # also catch future words like "linux-preview".
+    # Keeping it in one JobConfig avoids `merge()` taking max(chunks) and
+    # silently turning the smoke run into a 20-chunk full run.
+    if s == "linux-pr":
+        return JobConfig(
+            "Linux PR",
+            Workflow.LINUX,
+            wpt=True,
+            unit_tests=True,
+            number_of_wpt_chunks=4,
+        )
+
     if any(word in s for word in ["linux-arm", "linux-arm64"]):
         return JobConfig("Linux Arm64", Workflow.LINUX_ARM)
     elif any(word in s for word in ["linux"]):
@@ -234,7 +249,7 @@ class Config(object):
                 continue  # skip over keyword
             if word == "full":
                 words.extend(["linux-unit-tests", "windows-unit-tests", "macos-arm-unit-tests"])
-                words.extend(["linux-wpt", "linux-bencher"])
+                words.extend(["linux-wpt", "windows-wpt", "linux-bencher"])
                 words.extend(["android", "ohos", "lint"])
                 words.extend(["linux-build-libservo", "windows-build-libservo"])
                 words.extend(["linux-capi", "windows-capi"])
@@ -341,9 +356,9 @@ class TestParser(unittest.TestCase):
                         "number_of_wpt_chunks": 20,
                     },
                     {
-                        "name": "Windows (Unit Tests, Build libservo, C API)",
+                        "name": "Windows (Unit Tests, Build libservo, WPT, C API)",
                         "workflow": "windows",
-                        "wpt": False,
+                        "wpt": True,
                         "profile": "checked-release",
                         "unit_tests": True,
                         "devtools_tests": False,
@@ -508,6 +523,25 @@ class TestParser(unittest.TestCase):
 
     def test_wpt_alias(self) -> None:
         self.assertDictEqual(json.loads(Config("wpt").to_json()), json.loads(Config("linux-wpt").to_json()))
+
+    def test_linux_pr(self) -> None:
+        matrix = json.loads(Config("linux-pr").to_json())["matrix"]
+        self.assertEqual(len(matrix), 1)
+        job = matrix[0]
+        # `handle_modifier` normalizes the name, so the "Linux PR" label above
+        # becomes the standard modifier list.
+        self.assertEqual(job["name"], "Linux (Unit Tests, WPT)")
+        self.assertEqual(job["workflow"], "linux")
+        self.assertTrue(job["wpt"])
+        self.assertTrue(job["unit_tests"])
+        self.assertEqual(job["number_of_wpt_chunks"], 4)
+
+    def test_full_includes_windows_wpt(self) -> None:
+        matrix = json.loads(Config("full").to_json())["matrix"]
+        windows = [job for job in matrix if job["workflow"] == "windows"]
+        self.assertEqual(len(windows), 1, "Windows jobs should merge into one")
+        self.assertTrue(windows[0]["wpt"])
+        self.assertIn("WPT", windows[0]["name"])
 
     def test_debugmozjs(self) -> None:
         matrix_result = json.loads(Config("linux-debugmozjs").to_json())["matrix"][0]

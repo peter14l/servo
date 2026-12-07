@@ -258,8 +258,8 @@ main push / merge_group / Main dispatch
 | Phase | Tickets | Required | DONE | PASSED | IN_PROGRESS | NOT_RUN | FAILED | BLOCKED |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | 0 — Baseline & docs scaffold | 5 | 5 | 0 | 5 | 0 | 0 | 0 | 0 |
-| 1 — Parser & matrix | 4 | 4 | 0 | 0 | 0 | 4 | 0 | 0 |
-| 2 — PR/push triggers | 3 | 2 | 0 | 0 | 0 | 3 | 0 | 0 |
+| 1 — Parser & matrix | 4 | 4 | 0 | 4 | 0 | 0 | 0 | 0 |
+| 2 — PR/push triggers | 3 | 2 | 1 | 0 | 0 | 2 | 0 | 0 |
 | 3 — Windows WPT | 4 | 3 | 0 | 0 | 0 | 4 | 0 | 0 |
 | 4 — Live pass rate | 3 | 2 | 0 | 0 | 0 | 3 | 0 | 0 |
 | 5 — Evidence gate | 4 | 3 | 0 | 0 | 0 | 4 | 0 | 0 |
@@ -267,7 +267,7 @@ main push / merge_group / Main dispatch
 | 7 — Documentation | 5 | 5 | 0 | 0 | 0 | 5 | 0 | 0 |
 | 8 — Validation & rollout | 5 | 5 | 0 | 0 | 0 | 5 | 0 | 0 |
 | 9 — Optional hardening | 4 | 0 | 0 | 0 | 0 | 4 | 0 | 0 |
-| **Total** | **41** | **33** | **0** | **5** | **0** | **36** | **0** | **0** |
+| **Total** | **41** | **33** | **1** | **9** | **0** | **31** | **0** | **0** |
 
 ### 6.3 Canonical ticket tracker
 
@@ -280,11 +280,11 @@ Update the `State` and `Evidence` columns in place. Do not delete rows.
 | P0.2 | Record baseline SHAs / runs | P0.1 | yes | `PASSED` | `local=gh run view 47110379921/46137178832/45657967358` → §10 of the addendum (doc-only) |
 | P0.3 | Regenerate static WPT baseline | P0.1 | yes | `PASSED` | `local=python etc/ci/wpt_pass_rate.py --meta-dir tests/wpt/meta` → 18,774 files / 154,588 entries (doc-only) |
 | P0.4 | Write audit addendum doc | P0.2 | yes | `PASSED` | `docs/embedding/AUDIT_2026-12-08.md` (doc-only) |
-| P1.1 | Add `linux-pr` preset | P0.1 | yes | `NOT_RUN` | |
-| P1.2 | Add `windows-wpt` to `full` | P1.1 | yes | `NOT_RUN` | |
-| P1.3 | Update parser unit tests | P1.1, P1.2 | yes | `NOT_RUN` | |
-| P1.4 | Verify parser output | P1.3 | yes | `NOT_RUN` | |
-| P2.1 | PR trigger runs `linux-pr lint` | P1.4 | yes | `NOT_RUN` | |
+| P1.1 | Add `linux-pr` preset | P0.1 | yes | `PASSED` | `local=python python/servo/try_parser.py linux-pr` → 1 job, chunks=4 |
+| P1.2 | Add `windows-wpt` to `full` | P1.1 | yes | `PASSED` | `local=...try_parser.py full` → 6 jobs, Windows `wpt=true` |
+| P1.3 | Update parser unit tests | P1.1, P1.2 | yes | `PASSED` | `local=python -m unittest servo.try_parser -v` → 11 tests OK |
+| P1.4 | Verify parser output | P1.3 | yes | `PASSED` | same two commands; outputs recorded above |
+| P2.1 | PR trigger runs `linux-pr lint` | P1.4 | yes | `DONE` | committed `bf5ea61ca83`; awaits PR run evidence |
 | P2.2 | Verify main push includes Windows WPT | P1.4 | yes | `NOT_RUN` | |
 | P2.3 | Optional docs-only PR skip | P2.1 | no | `NOT_RUN` | |
 | P3.1 | Windows WPT emits `wptreport` JSON | P0.1 | yes | `NOT_RUN` | |
@@ -331,6 +331,8 @@ Append one row per state change. Do not rewrite history.
 | 2026-12-08 | P0.2 | — → `PASSED` | runs `47110379921`, `46137178832`, `45657967358` | Baseline frozen in `AUDIT_2026-12-08.md` §10 |
 | 2026-12-08 | P0.3 | — → `PASSED` | `local=wpt_pass_rate.py` | 18,774 files / 154,588 entries; `wpt_baseline.json` refreshed; hand-written CHIPS + regeneration sections preserved |
 | 2026-12-08 | P0.4 | — → `PASSED` | `docs/embedding/AUDIT_2026-12-08.md` | Includes new findings: branch has zero WPT runs; published 88.37% is `webdriver`-dominated; `Fuzzing` red on main is pre-existing |
+| 2026-12-08 | P1.1–P1.4 | — → `PASSED` | `e724c472`, `1fd2d1a5`, `1e7c33f6`, `bf5ea61c` | Parser tests 11/11 OK; `linux-pr` = 1 job @ 4 chunks; `full` = 6 jobs, Windows WPT on |
+| 2026-12-08 | P2.1 | — → `DONE` | `bf5ea61ca83` | `pull_request` decision now `linux-pr lint`; CI evidence pending |
 
 ### 6.5 Tracker update protocol
 

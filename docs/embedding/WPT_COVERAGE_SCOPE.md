@@ -8,10 +8,10 @@ matrix are untouched.
 
 | Item | Value |
 |---|---|
-| Workflow run | [`48019316697`](https://github.com/peter14l/servo/actions/runs/48019316697) |
+| Workflow run | [`48028396625`](https://github.com/peter14l/servo/actions/runs/48028396625) |
 | Event | `pull_request` (PR #14) |
-| Head commit | `0c8502a51ae129369122a58620f77c43b381c106` |
-| Merge commit (`github.sha`) | `062d654896bb1339025f4feccc5e1ba3467b9c10` |
+| Head commit | `0c2507bd1ea2276079f9f8396a6a5a5065e69a52` |
+| Merge commit (`github.sha`) | `6b31b93f42a738b5dba856a8c56b4f7c9f7a7868` |
 | Platform | Linux only (the PR preset does not run Windows WPT) |
 | Chunks | 4 (`linux-pr` preset) |
 | Artifact | `wpt-full-logs-linux` (merged `linux/raw/*.log` and `linux/wptreport/*.json`) |
@@ -29,7 +29,7 @@ python etc/ci/wpt_scope_report.py `
 ```
 
 The `wpt-scope-report-linux` CI artifact was uploaded by the `Process WPT
-Results` job of run `48008844490`; the values in this document are identical to
+Results` job of run `48028396625`; the values in this document are identical to
 the locally computed report from the same inputs.
 
 ## Measured funnel
@@ -49,14 +49,14 @@ Terminal statuses of the 2,079 executed tests:
 | Status | Count |
 |---|---:|
 | `SKIP` | 1,854 |
-| `OK` | 225 |
+| `OK` | 224 |
 | `TIMEOUT` | 1 |
 
 Per chunk:
 
 | Chunk | Declared | Included | Excluded | Included+started | Started | Ended | Left in queue | Terminal statuses |
 |---|---:|---:|---:|---:|---:|---:|---:|---|
-| 1 | 14,912 | 14,912 | 0 | 515 | 515 | 515 | 7,785 | SKIP: 461, OK: 55 |
+| 1 | 14,912 | 14,912 | 0 | 515 | 515 | 515 | 7,785 | SKIP: 461, OK: 54 |
 | 2 | 14,924 | 14,924 | 0 | 492 | 492 | 492 | 7,872 | SKIP: 434, OK: 58 |
 | 3 | 15,205 | 15,205 | 0 | 567 | 567 | 567 | 8,055 | SKIP: 509, OK: 58 |
 | 4 | 15,013 | 15,013 | 0 | 505 | 505 | 505 | 7,990 | SKIP: 450, OK: 54, TIMEOUT: 1 |

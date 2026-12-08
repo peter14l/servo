@@ -4,10 +4,12 @@ This is the practical guide for the WPT/CI gates added by
 `docs/embedding/WPT_CI_GATING_PLAN.md`. It explains what runs, what evidence is
 required, how to read the reports, and what to do when the gate is red.
 
-> **Status:** the `WPT Evidence Gate` job exists in `Main`, but `main` is not yet
-> protected by a ruleset (plan ticket **P5.4**). Until that ruleset exists the
-> gate is **advisory** — it can fail a run, but GitHub will not block a merge on
-> it. Do not describe the gate as enforced until P5.4 is done.
+> **Status:** the `WPT Evidence Gate` job exists in `Main`, and the `main` branch
+> ruleset **P5.4** (`main-wpt-gate`) is active and requires that status check.
+> The gate passed on PR run `48028396625` (final head `0c2507bd1ea2276079f9f8396a6a5a5065e69a52`,
+> PR #14) before the ruleset was created, and the ruleset has since been created
+> (id 29008057). The gate is **enforced** from here on; a merge to `main` still
+> requires a human (G2) approval.
 
 ## 1. What runs where
 
@@ -103,7 +105,7 @@ how many assertions passed?* Check, in order:
 ### 4.2 Scope report (`wpt-scope-report-linux`)
 
 The report answers: *how much of the declared suite did the run touch?* The
-measured funnel (run `47908120986`) was:
+measured funnel (run `48028396625`) was:
 
 | Stage | Count |
 |---|---:|
@@ -203,9 +205,12 @@ main configuration.
 
 ## 9. Current limitations
 
-- **Ruleset pending (P5.4).** The gate is advisory; `main` is unprotected.
-- **Windows WPT is new.** Its first evidence comes from a Windows run; until
-  then treat Windows as `NOT_RUN`, not passed.
+- **Ruleset (P5.4).** The `main-wpt-gate` ruleset is active and requires the
+  `WPT Evidence Gate` context on `refs/heads/main`.
+- **Windows WPT is new.** Its first evidence comes from Windows dispatch runs
+  (`48008952473`, `48019398340`); treat those measured results accordingly, and
+  keep failed chunks (`WPT (1)`, `WPT (2)`, `WPT (4)` in run `48019398340`) out of
+  any "passed" claim.
 - **The default run is a subset.** ~2,080 of 60,054 declared tests execute. The
   gate proves per-SHA artifacts exist; it does not prove full-suite conformance.
 - **Runner queue drops are unexplained.** ~31,700 declared tests are dropped

@@ -22,6 +22,12 @@ on:
         default: ""
         type: string
 
+permissions:
+  contents: read
+  actions: read
+  checks: write
+  pull-requests: write
+
 env:
   RUST_BACKTRACE: 1
   SHELL: /bin/bash
@@ -183,3 +189,46 @@ jobs:
           GITHUB_CONTEXT: ${{ toJson(github) }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RESULTS: ${{ toJson(needs.*.result) }}
+      - name: Download full logs
+        if: ${{ !cancelled() && !inputs.wpt-sync-from-upstream }}
+        uses: actions/download-artifact@v8
+        with:
+          name: wpt-full-logs-linux
+          path: full-results
+      - name: Compute live pass rate
+        if: ${{ !cancelled() && !inputs.wpt-sync-from-upstream }}
+        run: |
+          python3 etc/ci/wpt_pass_rate.py \
+            --reports-dir full-results/linux/wptreport \
+            --expected-revision "${{ github.sha }}" \
+            --run-id "${{ github.run_id }}" \
+            --output-markdown wpt-live-linux.md \
+            --output-json wpt-live-linux.json
+          cat wpt-live-linux.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload live pass-rate report
+        if: ${{ !cancelled() && !inputs.wpt-sync-from-upstream }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: wpt-live-report-linux
+          path: |
+            wpt-live-linux.md
+            wpt-live-linux.json
+          if-no-files-found: error
+      - name: Compute WPT scope report
+        if: ${{ !cancelled() && !inputs.wpt-sync-from-upstream }}
+        run: |
+          python3 etc/ci/wpt_scope_report.py \
+            --logs-dir full-results/linux/raw \
+            --include-ini tests/wpt/include.ini \
+            --output-markdown wpt-scope-linux.md \
+            --output-json wpt-scope-linux.json
+          cat wpt-scope-linux.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload WPT scope report
+        if: ${{ !cancelled() && !inputs.wpt-sync-from-upstream }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: wpt-scope-report-linux
+          path: |
+            wpt-scope-linux.md
+            wpt-scope-linux.json
+          if-no-files-found: error

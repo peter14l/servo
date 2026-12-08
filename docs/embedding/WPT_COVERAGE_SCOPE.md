@@ -8,15 +8,16 @@ matrix are untouched.
 
 | Item | Value |
 |---|---|
-| Workflow run | [`47908120986`](https://github.com/peter14l/servo/actions/runs/47908120986) |
+| Workflow run | [`48008844490`](https://github.com/peter14l/servo/actions/runs/48008844490) |
 | Event | `pull_request` (PR #14) |
-| Head commit | `4b11c2373e2f89128dc754ea267d4d1998ba4585` |
-| Merge commit (`github.sha`) | `27f991609764f0233b177032e50832202ef34aeb` |
+| Head commit | `bad2de60633462e77f2ce96a6d16017e87477f7f` |
+| Merge commit (`github.sha`) | `92c92e10edb0377136103ce615afc30c15029066` |
 | Platform | Linux only (the PR preset does not run Windows WPT) |
 | Chunks | 4 (`linux-pr` preset) |
 | Artifact | `wpt-full-logs-linux` (merged `linux/raw/*.log` and `linux/wptreport/*.json`) |
 
-The numbers below were produced locally with the tool added in this plan:
+The numbers below were produced locally with the tool added in this plan, then
+confirmed against the CI artifact published for this run:
 
 ```powershell
 python etc/ci/wpt_scope_report.py `
@@ -27,9 +28,9 @@ python etc/ci/wpt_scope_report.py `
   --output-json wpt-scope-linux.json
 ```
 
-The `wpt-scope-report-linux` CI artifact did not exist for run `47908120986`
-because the scope step was added after that run started. The next Linux WPT run
-publishes the same report from the same inputs.
+The `wpt-scope-report-linux` CI artifact was uploaded by the `Process WPT
+Results` job of run `48008844490`; the values in this document are identical to
+the locally computed report from the same inputs.
 
 ## Measured funnel
 
@@ -48,17 +49,17 @@ Terminal statuses of the 2,079 executed tests:
 | Status | Count |
 |---|---:|
 | `SKIP` | 1,854 |
-| `OK` | 226 |
+| `OK` | 224 |
 | `TIMEOUT` | 1 |
 
 Per chunk:
 
-| Chunk | Declared | Included | Started | Ended | Left in queue | Terminal statuses |
-|---|---:|---:|---:|---:|---:|---|
-| 1 | 14,912 | 14,912 | 515 | 515 | 7,785 | SKIP 461, OK 55 |
-| 2 | 14,924 | 14,924 | 492 | 492 | 7,872 | SKIP 434, OK 59 |
-| 3 | 15,205 | 15,205 | 567 | 567 | 8,055 | SKIP 509, OK 58 |
-| 4 | 15,013 | 15,013 | 505 | 505 | 7,990 | SKIP 450, OK 54, TIMEOUT 1 |
+| Chunk | Declared | Included | Excluded | Included+started | Started | Ended | Left in queue | Terminal statuses |
+|---|---:|---:|---:|---:|---:|---:|---:|---|
+| 1 | 14,912 | 14,912 | 0 | 515 | 515 | 515 | 7,785 | SKIP: 461, OK: 54 |
+| 2 | 14,924 | 14,924 | 0 | 492 | 492 | 492 | 7,872 | SKIP: 434, OK: 58 |
+| 3 | 15,205 | 15,205 | 0 | 567 | 567 | 567 | 8,055 | SKIP: 509, OK: 58 |
+| 4 | 15,013 | 15,013 | 0 | 505 | 505 | 505 | 7,990 | SKIP: 450, OK: 54, TIMEOUT: 1 |
 
 ## What `include.ini` actually does
 

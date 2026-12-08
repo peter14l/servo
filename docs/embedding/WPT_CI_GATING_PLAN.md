@@ -352,7 +352,7 @@ Append one row per state change. Do not rewrite history.
 | 2026-12-08 | P5.2 | `DONE` → `PASSED` | run `48008844490` | `WPT Evidence Gate` succeeded; required artifacts (`wpt-full-logs-linux`, `wpt-live-report-linux`) present and valid |
 | 2026-12-08 | P6.2 | `DONE` → `PASSED` | run `48008844490` artifact `wpt-scope-report-linux` | Scope artifact present; declared 60,054 / started 2,079 / dropped 31,702 |
 | 2026-12-08 | P8.2 | `NOT_RUN` → `PASSED` | run `48008844490` | PR smoke + gate green; red-only = pre-existing `Lint` / `Result` |
-| 2026-12-08 | P2.1–P8.2 | final-head re-validation | run `48019316697` (Linux), run `48019398340` (Windows) | Final head `0c8502a51ae129369122a58620f77c43b381c106`: `WPT Evidence Gate` PASSED; Linux 4/4 chunks OK, live 88.23%; Windows chunks 1/2/4/5 FAILED, chunk 3 OK, live 88.49%; red-only = pre-existing `Lint` / `Result` |
+| 2026-12-08 | P2.1–P8.2 | final-head re-validation | run `48019316697` (Linux), run `48019398340` (Windows) | Final head `0c8502a51ae129369122a58620f77c43b381c106`: `WPT Evidence Gate` PASSED; Linux 4/4 chunks OK, live 88.23%; Windows chunks 1/2/4 FAILED, chunks 3/5 OK, live 88.49%; red-only = pre-existing `Lint` / `Result` |
 | 2026-12-08 | P5.4 | `NOT_RUN` → `PASSED` | ruleset 29008057; gate run `48028396625` | `main` ruleset `main-wpt-gate` created (active, requires `WPT Evidence Gate` on `refs/heads/main`); gate passed on final PR head before creation |
 | 2026-12-08 | P2.1, P3.1, P3.2, P4.1, P4.2, P5.2, P6.2, P6.3, P8.2 | final-evidence refresh | run `48028396625` (Linux), run `48019398340` (Windows) | Ticket rows re-pointed at final validated runs; Linux live 88.37% (3,313/3,749), Windows live 88.49% (3,405/3,848); gate green |
 

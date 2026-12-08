@@ -22,12 +22,6 @@ on:
         default: ""
         type: string
 
-permissions:
-  contents: read
-  actions: read
-  checks: write
-  pull-requests: write
-
 env:
   RUST_BACKTRACE: 1
   SHELL: /bin/bash

@@ -289,7 +289,7 @@ Update the `State` and `Evidence` columns in place. Do not delete rows.
 | P2.3 | Optional docs-only PR skip | P2.1 | no | `NOT_RUN` | deferred (P2.3 recommendation) |
 | P3.1 | Windows WPT emits `wptreport` JSON | P0.1 | yes | `DONE` | committed; verification requires a Windows WPT run (P8.3) |
 | P3.2 | Windows report parity + live pass rate | P3.1 | yes | `DONE` | implements P4.2 in the same commit; awaits Windows run |
-| P3.3 | Explicit permissions for WPT reports | P3.2 | yes | `DONE` | workflow-level permissions on both WPT workflows; awaits Windows run |
+| P3.3 | Report jobs run under the read-only default token | P3.2 | yes | `DONE` | workflow-level `permissions` removed after GitHub rejected the nested call (run `48008257465`, `startup_failure`); artifacts + summary are authoritative, check-run publication is best-effort |
 | P3.4 | Optional Windows chunk configurability | P3.2 | no | `NOT_RUN` | deferred until Windows WPT is stable at 5 chunks |
 | P4.1 | Linux live pass-rate publication | P0.1 | yes | `DONE` | wired into `Process WPT Results`; awaits PR run artifact |
 | P4.2 | Windows live pass-rate publication | P3.1 | yes | `DONE` | wired into Windows `Process WPT Results`; awaits Windows run |
@@ -341,6 +341,8 @@ Append one row per state change. Do not rewrite history.
 | 2026-12-08 | P2.2 | `NOT_RUN` → `BLOCKED` | — | Requires a `main` push after G2 |
 | 2026-12-08 | P6.4 | `NOT_RUN` → `BLOCKED` | — | Human decision (G2); recommendation is to keep current scope |
 | 2026-12-08 | P8.1 | `NOT_RUN` → `PASSED` | `local` | Parser 11/11, CI helpers 13/13, YAML OK, `git diff --check` clean, static recount exit 0; `actionlint` unavailable |
+| 2026-12-08 | P3.3 | `DONE` → fix | run `48008257465` | `Main` `startup_failure`: callee requested `actions: read, checks: write, pull-requests: write`, caller allowed `none`; workflow-level permissions removed. `WPT Export` also failed startup, but pre-existing (`pull_request_target` repo policy), unrelated |
+| 2026-12-08 | P3.3 | fix → `DONE` | working tree | Report artifacts/summary remain; check-run publication is best-effort under the read-only default token |
 
 ### 6.5 Tracker update protocol
 
@@ -743,27 +745,29 @@ edit other files unless the ticket says so.
   logs it but does not fail the step (it uses `curl ... .wait()` without checking the exit
   code). Do not add `continue-on-error` to the WPT test job.
 
-#### P3.3 — Explicit permissions for WPT report jobs
+#### P3.3 — Report jobs must not require elevated token scopes
 
 - **State:** `NOT_RUN` · **Depends:** P3.2 · **Required:** yes
-- **Goal:** Make reporting work in forks and avoid relying on repository defaults.
+- **Goal:** Keep the report jobs runnable under the repository's read-only default
+  `GITHUB_TOKEN`, and keep the artifacts as the durable evidence.
 - **Files:** `.github/workflows/linux-wpt.yml`, `.github/workflows/windows-wpt.yml`
-- **Change:** Add at the workflow level (top, after `env` or before `jobs`):
-
-  ```yaml
-  permissions:
-    contents: read
-    actions: read
-    checks: write
-    pull-requests: write
-  ```
-
-- **Acceptance:** `Process WPT Results` can create a check run and comment on a PR; no
-  `Resource not accessible by integration` error in the log.
-- **Gotchas:** For `pull_request` from a fork, `checks: write` may be denied by GitHub; the
-  report step should log the denial but the WPT test job remains the gate. If the fork
-  cannot grant `checks: write`, document it in the operator guide and keep the artifacts
-  (which are the durable evidence).
+- **Why not workflow-level `permissions`:** these workflows are called through
+  `main.yml`/`try.yml` → `dispatch-workflow.yml` → `linux.yml`/`windows.yml`. GitHub
+  allows a called workflow to *reduce* but not *elevate* permissions. This repository's
+  default token is read-only, so declaring `checks: write` / `pull-requests: write` in the
+  callee caused a `Main` startup failure (run `48008257465`, annotation: "requesting
+  'actions: read, checks: write, pull-requests: write', but is only allowed 'actions: none,
+  checks: none, pull-requests: none'"). Granting them would require editing every top-level
+  caller; that blast radius is not justified by an optional check-run.
+- **Change:** no `permissions:` block in the WPT workflows. `report_aggregated_expected_results.py`
+  keeps writing the job summary and uploading artifacts; its check-run/comment publication
+  is best-effort (a 403 under the default token is non-fatal because the request is
+  fire-and-forget).
+- **Acceptance:** `Process WPT Results` completes and uploads `stable-unexpected-results-*`
+  and `wpt-live-report-*`; no startup failure. The aggregated check run may be absent.
+- **Gotcha:** Do not "fix" a missing check run by adding `checks: write` to the callee. If a
+  check run is required, add a reporting job to the *top-level* workflow with explicit
+  permissions and download the artifacts there.
 
 #### P3.4 — Optional: configurable Windows chunk count
 

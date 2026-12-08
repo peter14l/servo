@@ -259,15 +259,15 @@ main push / merge_group / Main dispatch
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | 0 — Baseline & docs scaffold | 5 | 5 | 0 | 5 | 0 | 0 | 0 | 0 |
 | 1 — Parser & matrix | 4 | 4 | 0 | 4 | 0 | 0 | 0 | 0 |
-| 2 — PR/push triggers | 3 | 2 | 1 | 0 | 0 | 2 | 0 | 0 |
-| 3 — Windows WPT | 4 | 3 | 0 | 0 | 0 | 4 | 0 | 0 |
-| 4 — Live pass rate | 3 | 2 | 0 | 0 | 0 | 3 | 0 | 0 |
-| 5 — Evidence gate | 4 | 3 | 0 | 0 | 0 | 4 | 0 | 0 |
-| 6 — Scope diagnostic | 4 | 4 | 0 | 0 | 0 | 4 | 0 | 0 |
+| 2 — PR/push triggers | 3 | 2 | 1 | 0 | 0 | 1 | 0 | 1 |
+| 3 — Windows WPT | 4 | 3 | 3 | 0 | 0 | 1 | 0 | 0 |
+| 4 — Live pass rate | 3 | 2 | 2 | 0 | 0 | 1 | 0 | 0 |
+| 5 — Evidence gate | 4 | 3 | 2 | 0 | 0 | 2 | 0 | 0 |
+| 6 — Scope diagnostic | 4 | 4 | 2 | 1 | 0 | 0 | 0 | 1 |
 | 7 — Documentation | 5 | 5 | 0 | 0 | 0 | 5 | 0 | 0 |
-| 8 — Validation & rollout | 5 | 5 | 0 | 0 | 0 | 5 | 0 | 0 |
+| 8 — Validation & rollout | 5 | 5 | 0 | 1 | 0 | 4 | 0 | 0 |
 | 9 — Optional hardening | 4 | 0 | 0 | 0 | 0 | 4 | 0 | 0 |
-| **Total** | **41** | **33** | **1** | **9** | **0** | **31** | **0** | **0** |
+| **Total** | **41** | **33** | **10** | **11** | **0** | **18** | **0** | **2** |
 
 ### 6.3 Canonical ticket tracker
 
@@ -284,30 +284,30 @@ Update the `State` and `Evidence` columns in place. Do not delete rows.
 | P1.2 | Add `windows-wpt` to `full` | P1.1 | yes | `PASSED` | `local=...try_parser.py full` → 6 jobs, Windows `wpt=true` |
 | P1.3 | Update parser unit tests | P1.1, P1.2 | yes | `PASSED` | `local=python -m unittest servo.try_parser -v` → 11 tests OK |
 | P1.4 | Verify parser output | P1.3 | yes | `PASSED` | same two commands; outputs recorded above |
-| P2.1 | PR trigger runs `linux-pr lint` | P1.4 | yes | `DONE` | committed `bf5ea61ca83`; awaits PR run evidence |
-| P2.2 | Verify main push includes Windows WPT | P1.4 | yes | `NOT_RUN` | |
-| P2.3 | Optional docs-only PR skip | P2.1 | no | `NOT_RUN` | |
-| P3.1 | Windows WPT emits `wptreport` JSON | P0.1 | yes | `NOT_RUN` | |
-| P3.2 | Windows report parity + live pass rate | P3.1 | yes | `NOT_RUN` | implements P4.2 in the same commit |
-| P3.3 | Explicit permissions for WPT reports | P3.2 | yes | `NOT_RUN` | |
-| P3.4 | Optional Windows chunk configurability | P3.2 | no | `NOT_RUN` | |
-| P4.1 | Linux live pass-rate publication | P0.1 | yes | `NOT_RUN` | |
-| P4.2 | Windows live pass-rate publication | P3.1 | yes | `NOT_RUN` | |
-| P4.3 | Optional dashboard / committed report | P4.1, P4.2 | no | `NOT_RUN` | |
-| P5.1 | Add `check_wpt_evidence.py` | P0.1 | yes | `NOT_RUN` | |
-| P5.2 | Add `wpt-evidence` gate to `main.yml` | P4.1, P4.2, P5.1 | yes | `NOT_RUN` | |
-| P5.3 | Optional scheduled freshness check | P5.2 | no | `NOT_RUN` | |
-| P5.4 | Enable `main` ruleset requiring the WPT gate | P5.2 | yes | `NOT_RUN` | repo-settings change; gate is advisory until this exists |
-| P6.1 | Add `wpt_scope_report.py` | P0.1 | yes | `NOT_RUN` | |
-| P6.2 | Wire scope report into Linux WPT | P6.1, P4.1 | yes | `NOT_RUN` | |
-| P6.3 | Write `WPT_COVERAGE_SCOPE.md` | P6.2 | yes | `NOT_RUN` | |
-| P6.4 | Human decision on `include.ini` scope | P6.3 | yes | `NOT_RUN` | |
+| P2.1 | PR trigger runs `linux-pr lint` | P1.4 | yes | `DONE` | committed `bf5ea61ca83`; run `47908120986` ran the 4-chunk smoke but predates the live-report step |
+| P2.2 | Verify main push includes Windows WPT | P1.4 | yes | `BLOCKED` | needs a `main` push after G2; no main run contains these changes yet |
+| P2.3 | Optional docs-only PR skip | P2.1 | no | `NOT_RUN` | deferred (P2.3 recommendation) |
+| P3.1 | Windows WPT emits `wptreport` JSON | P0.1 | yes | `DONE` | committed; verification requires a Windows WPT run (P8.3) |
+| P3.2 | Windows report parity + live pass rate | P3.1 | yes | `DONE` | implements P4.2 in the same commit; awaits Windows run |
+| P3.3 | Explicit permissions for WPT reports | P3.2 | yes | `DONE` | workflow-level permissions on both WPT workflows; awaits Windows run |
+| P3.4 | Optional Windows chunk configurability | P3.2 | no | `NOT_RUN` | deferred until Windows WPT is stable at 5 chunks |
+| P4.1 | Linux live pass-rate publication | P0.1 | yes | `DONE` | wired into `Process WPT Results`; awaits PR run artifact |
+| P4.2 | Windows live pass-rate publication | P3.1 | yes | `DONE` | wired into Windows `Process WPT Results`; awaits Windows run |
+| P4.3 | Optional dashboard / committed report | P4.1, P4.2 | no | `NOT_RUN` | deferred |
+| P5.1 | Add `check_wpt_evidence.py` | P0.1 | yes | `DONE` | stdlib script + 4 unit tests; live-tested against run `47908120986` (correctly missing `wpt-live-report-linux`) |
+| P5.2 | Add `wpt-evidence` gate to `main.yml` | P4.1, P4.2, P5.1 | yes | `DONE` | job `WPT Evidence Gate`, `needs: [build]`, `if: always()`; awaits PR run |
+| P5.3 | Optional scheduled freshness check | P5.2 | no | `NOT_RUN` | deferred |
+| P5.4 | Enable `main` ruleset requiring the WPT gate | P5.2 | yes | `NOT_RUN` | `main` is unprotected; create the ruleset only after the gate passes on the PR |
+| P6.1 | Add `wpt_scope_report.py` | P0.1 | yes | `DONE` | distinct drop URLs + `include.ini` inheritance + 5 unit tests |
+| P6.2 | Wire scope report into Linux WPT | P6.1, P4.1 | yes | `DONE` | `wpt-scope-report-linux` artifact + job summary; awaits PR run |
+| P6.3 | Write `WPT_COVERAGE_SCOPE.md` | P6.2 | yes | `PASSED` | `local=python etc/ci/wpt_scope_report.py` → 60,054 declared / 0 excluded / 2,079 started / 31,702 dropped (doc-only) |
+| P6.4 | Human decision on `include.ini` scope | P6.3 | yes | `BLOCKED` | human gate; recommendation in the doc: keep current scope, investigate queue drops first |
 | P7.1 | Update `WPT_CONFORMANCE_BASELINE.md` | P6.3, P8.3 | yes | `NOT_RUN` | |
 | P7.2 | Update `PRODUCTION_REPORT.md` | P8.3 | yes | `NOT_RUN` | |
 | P7.3 | Update `PRODUCTION_READINESS.md` | P8.3 | yes | `NOT_RUN` | |
 | P7.4 | Update `BROWSERD_PUBLIC_RELEASE_TRACKER.md` | P8.3 | yes | `NOT_RUN` | |
 | P7.5 | Write `WPT_CI_GATING.md` operator guide | P5.2, P6.2 | yes | `NOT_RUN` | |
-| P8.1 | Local verification suite | P2.1, P3.2, P4.1, P5.1, P6.1 | yes | `NOT_RUN` | |
+| P8.1 | Local verification suite | P2.1, P3.2, P4.1, P5.1, P6.1 | yes | `PASSED` | `local=unittest servo.try_parser` 11 OK; `local=unittest discover etc/ci/tests` 13 OK; parser `full`/`linux-pr` matrices correct; YAML parse OK; `git diff --check` clean; static recount exit 0 |
 | P8.2 | PR verification (smoke + gate) | P8.1 | yes | `NOT_RUN` | |
 | P8.3 | `main` verification (full + Windows) | P8.2 | yes | `NOT_RUN` | |
 | P8.4 | Validate `private-search-isolation` | P8.3 | yes | `NOT_RUN` | |
@@ -333,6 +333,14 @@ Append one row per state change. Do not rewrite history.
 | 2026-12-08 | P0.4 | — → `PASSED` | `docs/embedding/AUDIT_2026-12-08.md` | Includes new findings: branch has zero WPT runs; published 88.37% is `webdriver`-dominated; `Fuzzing` red on main is pre-existing |
 | 2026-12-08 | P1.1–P1.4 | — → `PASSED` | `e724c472`, `1fd2d1a5`, `1e7c33f6`, `bf5ea61c` | Parser tests 11/11 OK; `linux-pr` = 1 job @ 4 chunks; `full` = 6 jobs, Windows WPT on |
 | 2026-12-08 | P2.1 | — → `DONE` | `bf5ea61ca83` | `pull_request` decision now `linux-pr lint`; CI evidence pending |
+| 2026-12-08 | P3.1–P3.3 | `NOT_RUN` → `DONE` | working tree | Windows `wptreport`, report parity, live rate, explicit permissions |
+| 2026-12-08 | P4.1, P4.2 | `NOT_RUN` → `DONE` | working tree | Linux + Windows live pass-rate artifacts wired |
+| 2026-12-08 | P5.1, P5.2 | `NOT_RUN` → `DONE` | working tree | Gate script + unit tests; `WPT Evidence Gate` job in `main.yml` |
+| 2026-12-08 | P6.1, P6.2 | `NOT_RUN` → `DONE` | working tree | Scope tool + Linux artifact/summary |
+| 2026-12-08 | P6.3 | `NOT_RUN` → `PASSED` | `local=wpt_scope_report.py` | Doc-only; measured 60,054 declared / 0 excluded / 2,079 started / 31,702 dropped; corrects the `include.ini` premise in `AUDIT_2026-12-08.md` |
+| 2026-12-08 | P2.2 | `NOT_RUN` → `BLOCKED` | — | Requires a `main` push after G2 |
+| 2026-12-08 | P6.4 | `NOT_RUN` → `BLOCKED` | — | Human decision (G2); recommendation is to keep current scope |
+| 2026-12-08 | P8.1 | `NOT_RUN` → `PASSED` | `local` | Parser 11/11, CI helpers 13/13, YAML OK, `git diff --check` clean, static recount exit 0; `actionlint` unavailable |
 
 ### 6.5 Tracker update protocol
 
@@ -1076,9 +1084,11 @@ edit other files unless the ticket says so.
 - **Content:**
   - The observed numbers from the first scope artifact (declared/included/started/ended).
   - The `include.ini` structure (root skip, enabled top-level dirs, nested overrides).
-  - The **honest conclusion**: the default run is a curated subset; 2,080 results or
+  - The **honest conclusion**: the default run executes a small subset; `include.ini` is
+    **not** the filter in the measured run (it excluded 0 tests). The dominant loss is
+    runner queue drops, plus an unexplained declared/executed remainder. 2,080 results or
     "0 unexpected" is not a full-suite pass rate.
-  - The **decision**: keep the subset for CI cost, or expand it incrementally (P6.4).
+  - The **decision**: keep the current scope for CI cost, or expand it incrementally (P6.4).
 - **Acceptance:** The doc quantifies the gap and does not blame WPT or the harness without
   evidence.
 - **Gotchas:** Do not edit `include.ini` in this ticket. The doc is a report, not a change.
@@ -1086,11 +1096,12 @@ edit other files unless the ticket says so.
 #### P6.4 — Human decision on `include.ini` scope
 
 - **State:** `NOT_RUN` · **Depends:** P6.3 · **Required:** yes (human gate)
-- **Decision to make:** Keep the curated subset as the default CI run, or expand it.
-- **Recommendation:** Keep the subset for PR smoke and main CI; add a separate
-  scheduled/optional "broad" run with a larger `wpt-args`/manifest if broader coverage is
-  needed. Expanding the default run multiplies CI time and expectation maintenance; it is a
-  product decision, not an AI-default.
+- **Decision to make:** Keep the current executed scope as the default CI run, or expand it.
+- **Recommendation:** Keep the current scope for PR smoke and main CI; fix the runner queue
+  drops before expanding the manifest, because most declared tests never reach a runner.
+  Add a separate scheduled/optional "broad" run with a larger `wpt-args`/manifest if broader
+  coverage is needed. Expanding the default run multiplies CI time and expectation
+  maintenance; it is a product decision, not an AI-default.
 - **If "expand":** Open a follow-up plan with a measured per-suite cost/benefit and a
   staged rollout. Do not combine it with this plan.
 - **If "keep":** Add a short note to `WPT_COVERAGE_SCOPE.md` and the operator guide.

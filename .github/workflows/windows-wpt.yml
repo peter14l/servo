@@ -59,6 +59,7 @@ jobs:
             --profile ${{ inputs.profile }} --processes 4 --timeout-multiplier 8 \
             --total-chunks ${{ env.max_chunk_id }} --this-chunk ${{ matrix.chunk_id }} \
             --log-raw wpt-full-logs/${{ env.NAME }}/${{ matrix.chunk_id }}.log \
+            --log-wptreport wpt-full-logs/${{ env.NAME }}/wptreport/${{ matrix.chunk_id }}.json \
             --log-raw-stable-unexpected wpt-filtered-logs/${{ env.NAME }}/${{ matrix.chunk_id }}.log \
             --filter-intermittents wpt-filtered-logs/${{ env.NAME }}/${{ matrix.chunk_id }}.json \
             ${{ inputs.wpt-args }}
@@ -114,3 +115,39 @@ jobs:
           name: stable-unexpected-results-${{ env.NAME }}
           path: stable-unexpected-results.log
           if-no-files-found: error
+      - name: Download full logs
+        if: ${{ !cancelled() }}
+        uses: actions/download-artifact@v8
+        with:
+          name: wpt-full-logs-${{ env.NAME }}
+          path: full-results
+      - name: Compute live pass rate
+        if: ${{ !cancelled() }}
+        run: |
+          python3 etc/ci/wpt_pass_rate.py \
+            --reports-dir full-results/${{ env.NAME }}/wptreport \
+            --expected-revision "${{ github.sha }}" \
+            --run-id "${{ github.run_id }}" \
+            --artifact-name "wpt-full-logs-${{ env.NAME }}" \
+            --output-markdown wpt-live-${{ env.NAME }}.md \
+            --output-json wpt-live-${{ env.NAME }}.json
+          cat wpt-live-${{ env.NAME }}.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload live pass-rate report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: wpt-live-report-${{ env.NAME }}
+          path: |
+            wpt-live-${{ env.NAME }}.md
+            wpt-live-${{ env.NAME }}.json
+          if-no-files-found: error
+      - name: Report results
+        if: ${{ !cancelled() }}
+        run: |
+          etc/ci/report_aggregated_expected_results.py \
+            --tag="${{ env.NAME }}-wpt" \
+            results/${{ env.NAME }}/*.json
+        env:
+          GITHUB_CONTEXT: ${{ toJson(github) }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RESULTS: ${{ toJson(needs.*.result) }}

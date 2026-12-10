@@ -62,6 +62,24 @@ Evidence, not opinion:
 | Security-hardened with site isolation everywhere claimed | **Quarters** — the Windows/Android sandbox alone is a project |
 | **Production ready like Blink/CEF on all five platforms** | **Years, funded team** — conformance is never "finished" |
 
+## WPT & CI status (2026-12-10)
+
+- **Per-SHA WPT evidence is now gated in CI** on PR #14 (`wpt-ci-gating`): pull requests run
+  a 4-chunk Linux WPT smoke plus a `WPT Evidence Gate` that fails closed when the required
+  artifacts are missing; the `full` preset (main push / merge queue) adds Windows WPT.
+  `main` has not received this change yet — P8.3 waits on human gate G2.
+- **Latest validated Linux evidence:** PR run `48040802934` (head `1d2ac3832b1`): 4/4 chunks,
+  `Process WPT Results` and `WPT Evidence Gate` succeeded; assertion pass rate **88.37%**
+  (3,313/3,749), harness `OK` 224/2,079 (10.77%), 109 `OK` files with failing assertions.
+  This is an inclusion/queue-filtered subset, **not** a full-suite pass rate.
+- **Declared vs executed:** 60,054 declared, 0 excluded by `include.ini`, 2,079 started,
+  31,702 left in a runner queue. See `docs/embedding/WPT_COVERAGE_SCOPE.md`.
+- **Windows WPT** now executes (dispatch `48019398340`): chunks 1/2/4 failed, chunks 3/5
+  passed; assertion rate 88.49% (3,405/3,848), harness `OK` 228/2,083 (10.95%). Windows
+  conformance is now *measured*, but it is **not green**.
+- The static `tests/wpt/meta` expectation counts in §1 are metadata, **not** a live pass
+  rate. CI gating is tracked in `docs/embedding/WPT_CI_GATING_PLAN.md`.
+
 ---
 
 ## 2. Where things actually stand
@@ -92,7 +110,7 @@ Evidence, not opinion:
 |---|---|
 | Windows builds, smoketests, unit-tests, packages | **Verified by CI on every push** |
 | C API compiles + tests on Linux/macOS/Windows | **Verified** (`embedding-api.yml`, `windows.yml:capi`) |
-| Web conformance on Windows | **Not measured** — `windows-wpt.yml` now exists in `.github/workflows/` but has never been dispatched (the workflow API returns 404 for it) |
+| Web conformance on Windows | **Measured, not green** — Windows WPT runs in `full` and via dispatch (run `48019398340`: chunks 1/2/4 failed, 3/5 passed; 88.49% of executed assertions) |
 | Windowed/GPU present path on Windows | **Not covered by CI** — runners are headless, tests assert windowed context returns `NULL` |
 | This pass's Rust changes (SameSite, panic fix) | **Unverified** — no toolchain here; must be proven by `cargo test -p servo-net` + WPT `cookies`/`same-site`/`fetch` |
 | `examples/c-embedder` vs the real generated header | **Unverified** — only compiled against a stub |
@@ -171,8 +189,8 @@ spec target. Rewriting expectations would game the metric, not fix the engine.
 
 | # | Task | Effort |
 |---|---|---|
-| W1.1 | **Add `.github/workflows/windows-wpt.yml`** so conformance is *measured* on Windows instead of only Linux/macOS. Today nothing proves Windows-specific rendering behaviour. | S |
-| W1.2 | Produce a real **pass-rate baseline** (a full WPT run yields pass rate; expectation files only show known failures) and publish it, tracked over time. | S |
+| W1.1 | ~~**Add `.github/workflows/windows-wpt.yml`**~~ — **done**; Windows WPT runs in `full` and by dispatch. Windows conformance is now *measured* (run `48019398340`: chunks 1/2/4 fail; 88.49% of executed assertions), but it is not green. | S |
+| W1.2 | Produce a real **pass-rate baseline** — **partially done**; per-run `wpt-live-report-*` artifacts now publish assertion and harness rates separately. A full-suite baseline is still blocked on scope/queue drops. | S |
 | W1.3 | **Target-site driven conformance**: pick a defined set of real sites/workloads, run them, triage failures by root cause, fix the top causes. This is how a small team moves the number meaningfully. | XL |
 | W1.4 | **Upstream everything** to `servo/servo`; do not let this fork diverge (fork divergence makes every future rebase a conformance tax). | ongoing |
 | W1.5 | Ongoing: keep WPT expectations current; investigate `ERROR`/`NOTRUN`/`TIMEOUT` clusters (2,591/2,473/2,386) — these often indicate harness/timing issues distinct from feature gaps. | L |
@@ -261,7 +279,9 @@ Remaining:
    `cargo test -p servo-capi-tests --locked`; `mach test-tidy`.
 2. **Dispatch `capi-artifacts.yml`** and fix it until it produces three working
    artifacts; then build `examples/c-embedder` against the real sysroot (W5.2).
-3. **Add `windows-wpt.yml`** (W1.1) so the Windows conformance number exists.
+3. ~~**Add `windows-wpt.yml`** (W1.1)~~ **Done** - Windows WPT runs in the `full` preset and
+   by `workflow_dispatch`; the number now exists and is measured, but is not green yet
+   (see "WPT & CI status" above).
 4. ~~Implement W5.1 (hang-monitor kill)~~ **Done** — both defaults on; a
    permanently hung script is killed and the interrupted JS call errors out;
    C API suite green on all three platforms with no regressions.

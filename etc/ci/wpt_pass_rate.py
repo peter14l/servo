@@ -145,8 +145,42 @@ def _summarize_counts(counts: Counter[str], pass_statuses: tuple[str, ...]) -> D
     }
 
 
+def _iter_report_objects(path: str):
+    """Yield every JSON value in a `wptreport` file.
+
+    A single `--log-wptreport` file is not guaranteed to contain exactly one
+    JSON object: when the harness restarts the browser for a chunk it appends a
+    second `{"run_info": ..., "results": [...]}` object. The file is therefore a
+    concatenation of JSON values (usually newline-delimited). `json.load()`
+    rejects that with "Extra data", so decode value-by-value instead.
+    """
+    with open(path, "r", encoding="utf-8", errors="ignore") as fh:
+        text = fh.read()
+    decoder = json.JSONDecoder()
+    index = 0
+    length = len(text)
+    while index < length:
+        while index < length and text[index] in " \t\r\n":
+            index += 1
+        if index >= length:
+            break
+        try:
+            value, index = decoder.raw_decode(text, index)
+        except json.JSONDecodeError:
+            # Skip the rest of this line and try the next one rather than crash.
+            newline = text.find("\n", index)
+            if newline == -1:
+                break
+            index = newline + 1
+            continue
+        yield value
+
+
 def analyze_wpt_reports(
-    reports_dir: str, expected_revision: str | None = None, run_id: str | None = None
+    reports_dir: str,
+    expected_revision: str | None = None,
+    run_id: str | None = None,
+    artifact_name: str = "wpt-full-logs-linux",
 ) -> Dict[str, Any]:
     """Aggregate the per-shard `wptreport` JSON files from a strict CI run.
 
@@ -177,37 +211,36 @@ def analyze_wpt_reports(
             if not name.endswith(".json"):
                 continue
             path = os.path.join(root, name)
-            with open(path, "r", encoding="utf-8", errors="ignore") as fh:
-                report = json.load(fh)
-            if not isinstance(report, dict) or "results" not in report:
-                continue
-            reports += 1
-            revision = report.get("run_info", {}).get("revision")
-            if revision:
-                revisions.add(revision)
-
-            for result in report["results"]:
-                status = result.get("status")
-                if not status:
+            for report in _iter_report_objects(path):
+                if not isinstance(report, dict) or "results" not in report:
                     continue
-                test = result.get("test") or ""
-                suite = test.lstrip("/").split("/")[0] or "root"
-                harness[status] += 1
-                per_suite_harness.setdefault(suite, Counter())[status] += 1
+                reports += 1
+                revision = report.get("run_info", {}).get("revision")
+                if revision:
+                    revisions.add(revision)
 
-                subtests = result.get("subtests") or []
-                subsuite_assertions = per_suite_assertions.setdefault(suite, Counter())
-                failing = False
-                for subtest in subtests:
-                    sub_status = subtest.get("status")
-                    if not sub_status:
+                for result in report["results"]:
+                    status = result.get("status")
+                    if not status:
                         continue
-                    assertions[sub_status] += 1
-                    subsuite_assertions[sub_status] += 1
-                    if sub_status in ("FAIL", "ERROR"):
-                        failing = True
-                if status in ("OK", "PASS") and failing:
-                    ok_with_failing_assertions += 1
+                    test = result.get("test") or ""
+                    suite = test.lstrip("/").split("/")[0] or "root"
+                    harness[status] += 1
+                    per_suite_harness.setdefault(suite, Counter())[status] += 1
+
+                    subtests = result.get("subtests") or []
+                    subsuite_assertions = per_suite_assertions.setdefault(suite, Counter())
+                    failing = False
+                    for subtest in subtests:
+                        sub_status = subtest.get("status")
+                        if not sub_status:
+                            continue
+                        assertions[sub_status] += 1
+                        subsuite_assertions[sub_status] += 1
+                        if sub_status in ("FAIL", "ERROR"):
+                            failing = True
+                    if status in ("OK", "PASS") and failing:
+                        ok_with_failing_assertions += 1
 
     if not reports:
         raise ValueError(f"No wptreport JSON files found under {reports_dir}")
@@ -229,6 +262,7 @@ def analyze_wpt_reports(
         "reports": reports,
         "revision": next(iter(revisions)) if revisions else None,
         "run_id": run_id,
+        "artifact": artifact_name,
         "harness": _summarize_counts(harness, ("OK", "PASS")),
         "assertions": _summarize_counts(assertions, ("PASS", "OK")),
         "ok_harness_results_with_failing_assertions": ok_with_failing_assertions,
@@ -277,8 +311,8 @@ def generate_markdown_report(data: Dict[str, Any]) -> str:
                 "## Strict CI run baseline (executed tests only)",
                 "",
                 f"- **Revision:** `{data.get('revision', 'unknown')}`",
-                f"- **Source run:** `{data.get('run_id', 'unknown')}` (artifact `wpt-full-logs-linux`)",
-                f"- **Shards reported:** {data.get('reports', 0)}",
+                f"- **Source run:** `{data.get('run_id', 'unknown')}` (artifact `{data.get('artifact', 'wpt-full-logs-linux')}`)",
+                f"- **Report objects aggregated:** {data.get('reports', 0)}",
                 f"- **Assertion pass rate (headline):** "
                 f"**{assertions.get('pass_rate_percent', 0.0)}%** "
                 f"({assertions.get('pass_count', 0):,}/{assertions.get('total_results', 0):,})",
@@ -387,12 +421,22 @@ def main() -> int:
         help="Refuse to publish unless every report has this revision (CI commit sha)",
     )
     parser.add_argument("--run-id", help="GitHub Actions run id the reports came from")
+    parser.add_argument(
+        "--artifact-name",
+        default="wpt-full-logs-linux",
+        help="Name of the artifact the reports came from (for the report header)",
+    )
     parser.add_argument("--output-json", help="Path to write baseline JSON output")
     parser.add_argument("--output-markdown", help="Path to write markdown report")
     args = parser.parse_args()
 
     if args.reports_dir:
-        data = analyze_wpt_reports(args.reports_dir, args.expected_revision, args.run_id)
+        data = analyze_wpt_reports(
+            args.reports_dir,
+            args.expected_revision,
+            args.run_id,
+            args.artifact_name,
+        )
     elif args.logs_dir and os.path.exists(args.logs_dir):
         data = analyze_log_files(args.logs_dir)
     else:

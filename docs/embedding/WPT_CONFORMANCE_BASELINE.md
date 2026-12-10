@@ -12,6 +12,26 @@
 **Generated:** 2026-12-07T20:04:50.949299+00:00 | **Source:** `meta_expectations` (static tree recount)
 **Tree:** `8d6b1cf0e6394adda030447ee3237ab700d4112e` (`origin/main` when regenerated 2026-12-08)
 
+## Live execution status (2026-12-10)
+
+> This is the live-execution counterpart to the static recount below. The two must not be
+> conflated: the `146,705 FAIL` count below is recorded metadata, not a live failure count
+> and not a pass rate.
+
+| Item | Value |
+|---|---|
+| Latest `main` full WPT run (Linux 20 + Windows 5) | **`NOT_RUN`** — the CI-gating change is still on PR #14; P8.3 waits on human gate G2 |
+| Latest validated Linux evidence | PR run `48040802934`, head `1d2ac3832b1aa924cadf1ff573e680a99cb7763b` (artifact `wpt-live-report-linux`) |
+| Linux assertion pass rate (executed subset) | **88.37%** (3,313/3,749) |
+| Linux harness `OK` rate (not conformance) | 10.77% (224/2,079); 109 `OK` files still contain failing assertions |
+| Linux declared vs executed | 60,054 declared / 2,079 started / 31,702 left in a runner queue / 26,273 neither (`wpt-scope-report-linux`) |
+| Latest Windows evidence | dispatch run `48019398340`, head `0c8502a51ae129369122a58620f77c43b381c106`; chunks `WPT (1)`, `WPT (2)`, `WPT (4)` **FAILED**, `WPT (3)` and `WPT (5)` succeeded |
+| Windows assertion pass rate (executed subset) | **88.49%** (3,405/3,848); harness `OK` 228/2,083 (10.95%) |
+
+Artifacts are per-run and immutable: download `wpt-live-report-linux`,
+`wpt-live-report-windows`, and `wpt-scope-report-linux` from the run IDs above. The
+inclusion/queue-drop caveat is measured in `docs/embedding/WPT_COVERAGE_SCOPE.md`.
+
 ## Expectations Baseline (Static tree analysis)
 
 - **Total Expectation Files:** 18,774

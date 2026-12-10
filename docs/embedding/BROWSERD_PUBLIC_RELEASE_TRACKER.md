@@ -108,6 +108,13 @@ other multiplatform work is additive and must not regress the Windows path. A ga
   REL-2. Current `main` (`3721340f05`) differs from `fd4655eb3b6` only in documentation,
   analysis/smoke scripts and release evidence, so no compiled code changed after the green run.
 - **Rule preserved:** no `--always-succeed` on Main; no weakened check; no failed-run install.
+- **WPT evidence gate (2026-12-10):** PR #14 (`wpt-ci-gating`) adds a per-SHA
+  `WPT Evidence Gate` (fail-closed on missing `wpt-full-logs-*` / `wpt-live-report-*`) and
+  a `main-wpt-gate` ruleset requiring it on `refs/heads/main`. Gated evidence on the
+  validated head `1d2ac3832b1` is PR run `48040802934`: Linux 4/4 chunks, 88.37% of executed
+  assertions, harness `OK` 224/2,079. The `main` full run (Linux 20 + Windows 5) is `NOT_RUN`
+  pending human gate G2. The static `tests/wpt/meta` baseline is **not** a pass rate; see
+  `WPT_CI_GATING_PLAN.md`, `WPT_COVERAGE_SCOPE.md`, and `WPT_CONFORMANCE_BASELINE.md`.
 
 ### REL-1 — Runtime / platform validation
 - **State:** `NOT_CONFIRMED`.

@@ -94,6 +94,12 @@ foundation. Its weaknesses are exactly the ones that make an engine
 "production": conformance breadth, the security architecture, mobile reach, and
 ecosystem maturity.
 
+### C1 conformance evidence (2026-12-10)
+
+| Criterion | Rating | Evidence |
+|---|---|---|
+| C1 Web conformance | ★★☆☆☆ | No full-suite, per-platform live pass rate exists. Last executed evidence is run `48040802934` on `1d2ac3832b1` (Linux, 4-chunk inclusion/queue-filtered subset: 88.37% of assertions, 224/2,079 harness `OK`); Windows dispatch `48019398340` executed 5 chunks but chunks 1/2/4 failed (88.49% of executed assertions). Static `tests/wpt/meta` expectations are **not** a pass rate. See `WPT_CI_GATING_PLAN.md` and `WPT_COVERAGE_SCOPE.md`. |
+
 ---
 
 ## 4. Platform support matrix

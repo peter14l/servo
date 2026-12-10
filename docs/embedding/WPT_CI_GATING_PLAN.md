@@ -260,14 +260,14 @@ main push / merge_group / Main dispatch
 | 0 — Baseline & docs scaffold | 5 | 5 | 0 | 5 | 0 | 0 | 0 | 0 |
 | 1 — Parser & matrix | 4 | 4 | 0 | 4 | 0 | 0 | 0 | 0 |
 | 2 — PR/push triggers | 3 | 2 | 0 | 1 | 0 | 1 | 0 | 1 |
-| 3 — Windows WPT | 4 | 3 | 1 | 2 | 0 | 1 | 0 | 0 |
+| 3 — Windows WPT | 4 | 3 | 0 | 3 | 0 | 1 | 0 | 0 |
 | 4 — Live pass rate | 3 | 2 | 0 | 2 | 0 | 1 | 0 | 0 |
-| 5 — Evidence gate | 4 | 3 | 1 | 2 | 0 | 1 | 0 | 0 |
-| 6 — Scope diagnostic | 4 | 4 | 1 | 2 | 0 | 0 | 0 | 1 |
-| 7 — Documentation | 5 | 5 | 0 | 1 | 0 | 4 | 0 | 0 |
-| 8 — Validation & rollout | 5 | 5 | 0 | 2 | 0 | 3 | 0 | 0 |
+| 5 — Evidence gate | 4 | 3 | 0 | 3 | 0 | 1 | 0 | 0 |
+| 6 — Scope diagnostic | 4 | 4 | 0 | 3 | 0 | 0 | 0 | 1 |
+| 7 — Documentation | 5 | 5 | 4 | 1 | 0 | 0 | 0 | 0 |
+| 8 — Validation & rollout | 5 | 5 | 0 | 2 | 0 | 2 | 0 | 1 |
 | 9 — Optional hardening | 4 | 0 | 0 | 0 | 0 | 4 | 0 | 0 |
-| **Total** | **41** | **33** | **3** | **21** | **0** | **15** | **0** | **2** |
+| **Total** | **41** | **33** | **4** | **24** | **0** | **10** | **0** | **3** |
 
 ### 6.3 Canonical ticket tracker
 
@@ -289,28 +289,28 @@ Update the `State` and `Evidence` columns in place. Do not delete rows.
 | P2.3 | Optional docs-only PR skip | P2.1 | no | `NOT_RUN` | deferred (P2.3 recommendation) |
 | P3.1 | Windows WPT emits `wptreport` JSON | P0.1 | yes | `PASSED` | committed `3862435a5b2`; final Windows dispatch run `48019398340` (rev `0c8502a51ae129369122a58620f77c43b381c106`) emitted 8 report objects; chunks 1/2/4 failed, 3/5 passed |
 | P3.2 | Windows report parity + live pass rate | P3.1 | yes | `PASSED` | implements P4.2 in the same commit; final Windows dispatch run `48019398340` computed the live pass rate from artifact `wpt-full-logs-windows` (88.49%) |
-| P3.3 | Report jobs run under the read-only default token | P3.2 | yes | `DONE` | workflow-level `permissions` removed after GitHub rejected the nested call (run `48008257465`, `startup_failure`); artifacts + summary are authoritative, check-run publication is best-effort |
+| P3.3 | Report jobs run under the read-only default token | P3.2 | yes | `PASSED` | workflow-level `permissions` removed after GitHub rejected the nested call (run `48008257465`, `startup_failure`); run `48040802934` `Process WPT Results` succeeded under the read-only default token and uploaded `stable-unexpected-results-linux`, `wpt-live-report-linux`, `wpt-scope-report-linux` |
 | P3.4 | Optional Windows chunk configurability | P3.2 | no | `NOT_RUN` | deferred until Windows WPT is stable at 5 chunks |
 | P4.1 | Linux live pass-rate publication | P0.1 | yes | `PASSED` | final PR run `48040802934` (artifact `wpt-live-report-linux`) → assertion rate 88.37% (3,313/3,749); harness OK 224/2,079 (10.77%) |
 | P4.2 | Windows live pass-rate publication | P3.1 | yes | `PASSED` | final Windows dispatch run `48019398340` (artifact `wpt-full-logs-windows`) → assertion rate 88.49% (3,405/3,848); harness OK 228/2,083 (10.95%) |
 | P4.3 | Optional dashboard / committed report | P4.1, P4.2 | no | `NOT_RUN` | deferred |
-| P5.1 | Add `check_wpt_evidence.py` | P0.1 | yes | `DONE` | stdlib script + 4 unit tests; live-tested against run `47908120986` (correctly missing `wpt-live-report-linux`) |
+| P5.1 | Add `check_wpt_evidence.py` | P0.1 | yes | `PASSED` | stdlib script + 4 unit tests; the script ran in `WPT Evidence Gate` (success) on run `48040802934`; earlier live check against run `47908120986` correctly reported the missing `wpt-live-report-linux` |
 | P5.2 | Add `wpt-evidence` gate to `main.yml` | P4.1, P4.2, P5.1 | yes | `PASSED` | job `WPT Evidence Gate`, `needs: [build]`, `if: always()`; succeeded on final PR run `48040802934` with all required artifacts present |
 | P5.3 | Optional scheduled freshness check | P5.2 | no | `NOT_RUN` | deferred |
 | P5.4 | Enable `main` ruleset requiring the WPT gate | P5.2 | yes | `PASSED` | ruleset `main-wpt-gate` created (id 29008057, active, requires `WPT Evidence Gate` on `refs/heads/main`); created after the gate passed on run `48028396625`, and the gate passed again on final head run `48040802934` |
-| P6.1 | Add `wpt_scope_report.py` | P0.1 | yes | `DONE` | distinct drop URLs + `include.ini` inheritance + 5 unit tests |
+| P6.1 | Add `wpt_scope_report.py` | P0.1 | yes | `PASSED` | distinct drop URLs + `include.ini` inheritance + 5 unit tests; produced `wpt-scope-report-linux` in run `48040802934` |
 | P6.2 | Wire scope report into Linux WPT | P6.1, P4.1 | yes | `PASSED` | final PR run `48040802934` produced `wpt-scope-report-linux` (declared 60,054 / started 2,079 / dropped 31,702) |
 | P6.3 | Write `WPT_COVERAGE_SCOPE.md` | P6.2 | yes | `PASSED` | final PR run `48040802934` artifact `wpt-scope-report-linux` → 60,054 declared / 0 excluded / 2,079 started / 31,702 dropped (doc-only) |
 | P6.4 | Human decision on `include.ini` scope | P6.3 | yes | `BLOCKED` | human gate; recommendation in the doc: keep current scope, investigate queue drops first |
-| P7.1 | Update `WPT_CONFORMANCE_BASELINE.md` | P6.3, P8.3 | yes | `NOT_RUN` | |
-| P7.2 | Update `PRODUCTION_REPORT.md` | P8.3 | yes | `NOT_RUN` | |
-| P7.3 | Update `PRODUCTION_READINESS.md` | P8.3 | yes | `NOT_RUN` | |
-| P7.4 | Update `BROWSERD_PUBLIC_RELEASE_TRACKER.md` | P8.3 | yes | `NOT_RUN` | |
+| P7.1 | Update `WPT_CONFORMANCE_BASELINE.md` | P6.3, P8.3 | yes | `DONE` | additive "Live execution status (2026-12-10)" section pinned to PR run `48040802934` / Windows dispatch `48019398340`; the `main` full-run row is explicitly `NOT_RUN` pending P8.3/G2 (doc-only) |
+| P7.2 | Update `PRODUCTION_REPORT.md` | P8.3 | yes | `DONE` | additive "WPT & CI status (2026-12-10)" section + W1.1/W1.2 and §2.2 updates; no C API/W5 edits; main-run fields pending P8.3/G2 (doc-only) |
+| P7.3 | Update `PRODUCTION_READINESS.md` | P8.3 | yes | `DONE` | additive C1 evidence row uses subset runs, keeps ★★☆☆☆ and does not upgrade C1; main-run fields pending P8.3/G2 (doc-only) |
+| P7.4 | Update `BROWSERD_PUBLIC_RELEASE_TRACKER.md` | P8.3 | yes | `DONE` | self-contained note under REL-0; additive only (no renumber/reflow) to limit the known `private-search-isolation` merge conflict (doc-only) |
 | P7.5 | Write `WPT_CI_GATING.md` operator guide | P5.2, P6.2 | yes | `PASSED` | `local=docs/embedding/WPT_CI_GATING.md` — triggers, artifacts, gate failure playbook, local repro, cost, limits (doc-only) |
 | P8.1 | Local verification suite | P2.1, P3.2, P4.1, P5.1, P6.1 | yes | `PASSED` | `local=unittest servo.try_parser` 11 OK; `local=unittest discover etc/ci/tests` 13 OK; parser `full`/`linux-pr` matrices correct; YAML parse OK; `git diff --check` clean; static recount exit 0 |
 | P8.2 | PR verification (smoke + gate) | P8.1 | yes | `PASSED` | final PR run `48040802934`: 4/4 WPT chunks success, `Process WPT Results` success, `WPT Evidence Gate` success; run red only on pre-existing `Lint` + `Result` |
-| P8.3 | `main` verification (full + Windows) | P8.2 | yes | `NOT_RUN` | |
-| P8.4 | Validate `private-search-isolation` | P8.3 | yes | `NOT_RUN` | |
+| P8.3 | `main` verification (full + Windows) | P8.2 | yes | `BLOCKED` | human gate **G2** must approve merging PR #14 to `main`; after merge, run the `main` full matrix and record Linux 20 + Windows 5 artifacts |
+| P8.4 | Validate `private-search-isolation` | P8.3 | yes | `NOT_RUN` | depends on P8.3 |
 | P8.5 | Audit close-out / tracker finalization | P8.4 | yes | `NOT_RUN` | |
 | P9.1 | Add targeted `WPT` workflow | P8.1 | no | `NOT_RUN` | recommended |
 | P9.2 | Add macOS WPT to `full` | P8.3 | no | `NOT_RUN` | |
@@ -356,6 +356,12 @@ Append one row per state change. Do not rewrite history.
 | 2026-12-08 | P5.4 | `NOT_RUN` → `PASSED` | ruleset 29008057; gate run `48028396625` | `main` ruleset `main-wpt-gate` created (active, requires `WPT Evidence Gate` on `refs/heads/main`); gate passed on final PR head before creation |
 | 2026-12-08 | P2.1, P3.1, P3.2, P4.1, P4.2, P5.2, P6.2, P6.3, P8.2 | final-evidence refresh | run `48028396625` (Linux), run `48019398340` (Windows) | Ticket rows re-pointed at final validated runs; Linux live 88.37% (3,313/3,749), Windows live 88.49% (3,405/3,848); gate green |
 | 2026-12-08 | P2.1, P4.1, P5.2, P5.4, P6.2, P6.3, P8.2 | head-confirmation | run `48040802934` (head `1d2ac3832b1`, merge `c352e6d2`) | `WPT Evidence Gate` PASSED again on validated head; 4/4 Linux chunks OK, live 88.37% (3,313/3,749), harness OK 224/2,079 (10.77%); artifacts `wpt-full-logs-linux`, `wpt-live-report-linux`, `wpt-scope-report-linux` present; red-only = pre-existing `Lint`/`Result`. Doc-only commits after this run do not change CI behavior and are re-verified by the same gate |
+| 2026-12-10 | P3.3 | `DONE` → `PASSED` | run `48040802934` job `Process WPT Results` | Report job succeeded under the read-only default token and uploaded `stable-unexpected-results-linux`, `wpt-live-report-linux`, `wpt-scope-report-linux`; no startup failure |
+| 2026-12-10 | P5.1 | `DONE` → `PASSED` | run `48040802934` job `WPT Evidence Gate` | Gate script executed in CI and returned success with all required artifacts; 4 checker unit tests OK locally |
+| 2026-12-10 | P6.1 | `DONE` → `PASSED` | run `48040802934` artifact `wpt-scope-report-linux` | Scope report produced 60,054 declared / 0 excluded / 2,079 started / 31,702 queued; 5 unit tests OK locally |
+| 2026-12-10 | P7.1–P7.4 | `NOT_RUN` → `DONE` | PR run `48040802934`; Windows dispatch `48019398340` | Additive live-status sections added to `WPT_CONFORMANCE_BASELINE.md`, `PRODUCTION_REPORT.md`, `PRODUCTION_READINESS.md`, `BROWSERD_PUBLIC_RELEASE_TRACKER.md`; each states the `main` full run is `NOT_RUN` pending P8.3/G2 (doc-only) |
+| 2026-12-10 | §8 V1–V14 | `NOT_RUN` → measured | local checks + runs above | V1–V5, V8–V11, V13, V14 `PASSED`; V6/V7 `BLOCKED` on G2; V12 `NOT_RUN` pending P8.4 |
+| 2026-12-10 | P8.3 | `NOT_RUN` → `BLOCKED` | — | Needs human **G2** approval to merge PR #14; after merge run the `main` full matrix and record Linux 20 + Windows 5 evidence |
 
 ### 6.5 Tracker update protocol
 
@@ -1363,20 +1369,20 @@ Fill the **Result** column with `PASSED`, `FAILED`, `BLOCKED`, or `NOT_RUN` and 
 
 | # | Claim | Verification | Expected | Result |
 |---|---|---|---|---|
-| V1 | Parser recognizes `linux-pr` as one 4-chunk WPT + unit-test job | `python python/servo/try_parser.py linux-pr` | one job, `wpt=true`, `unit_tests=true`, chunks=4 | `NOT_RUN` |
-| V2 | `full` includes Windows WPT | `python python/servo/try_parser.py full` | Windows job `wpt=true`, 6 jobs total | `NOT_RUN` |
-| V3 | Parser unit tests pass | `PYTHONPATH=python python -m unittest servo.try_parser -v` | all pass | `NOT_RUN` |
-| V4 | PR run uses the smoke config | `gh run view <pr-run-id> --json jobs` | `Linux (Unit Tests, WPT)` + `Lint` | `NOT_RUN` |
-| V5 | PR run produces Linux WPT evidence | `gh run download <pr-run-id> --name wpt-live-report-linux` | artifact exists | `NOT_RUN` |
-| V6 | Main run executes Windows WPT | `gh run view <main-run-id> --json jobs` | `Windows / WPT` present, not skipped | `NOT_RUN` |
-| V7 | Main run produces Windows live pass rate | download `wpt-live-report-windows` | artifact exists, revision = SHA | `NOT_RUN` |
-| V8 | Evidence gate passes on complete artifacts | `python etc/ci/check_wpt_evidence.py --dry-run-json <complete>.json --event push` | exit 0 | `NOT_RUN` |
-| V9 | Evidence gate fails on missing Windows | `... --dry-run-json <linux-only>.json --event push` | exit 1 with `MISSING` | `NOT_RUN` |
-| V10 | Live pass rate rejects revision mismatch | `python etc/ci/wpt_pass_rate.py --reports-dir <mixed>` | `ValueError: Revision mismatch` | `NOT_RUN` |
-| V11 | Scope report explains declared vs executed | download `wpt-scope-report-linux` | declared/included/started/ended table | `NOT_RUN` |
-| V12 | Branch `private-search-isolation` has WPT evidence | PR or `WPT` dispatch on the branch | run ID + SHA recorded | `NOT_RUN` |
-| V13 | Docs separate static expectations from live results | read the three updated docs | static warning + live section | `NOT_RUN` |
-| V14 | No WPT job is skipped on a qualifying run | `gh run view ... --json jobs` | no `skipped` WPT job | `NOT_RUN` |
+| V1 | Parser recognizes `linux-pr` as one 4-chunk WPT + unit-test job | `python python/servo/try_parser.py linux-pr` | one job, `wpt=true`, `unit_tests=true`, chunks=4 | `PASSED` — `local=try_parser.py linux-pr` → 1 job `Linux (Unit Tests, WPT)`, `wpt=true`, `unit_tests=true`, `number_of_wpt_chunks=4` |
+| V2 | `full` includes Windows WPT | `python python/servo/try_parser.py full` | Windows job `wpt=true`, 6 jobs total | `PASSED` — `local=try_parser.py full` → 6 jobs; `Windows (Unit Tests, Build libservo, WPT, C API)` has `wpt=true` |
+| V3 | Parser unit tests pass | `PYTHONPATH=python python -m unittest servo.try_parser -v` | all pass | `PASSED` — 11 tests OK |
+| V4 | PR run uses the smoke config | `gh run view <pr-run-id> --json jobs` | `Linux (Unit Tests, WPT)` + `Lint` | `PASSED` — run `48040802934` jobs include `Linux (Unit Tests, WPT)` and `Lint` |
+| V5 | PR run produces Linux WPT evidence | `gh run download <pr-run-id> --name wpt-live-report-linux` | artifact exists | `PASSED` — run `48040802934` artifacts `wpt-full-logs-linux`, `wpt-live-report-linux`, `wpt-scope-report-linux` (none expired) |
+| V6 | Main run executes Windows WPT | `gh run view <main-run-id> --json jobs` | `Windows / WPT` present, not skipped | `BLOCKED` — no `main` run with this change yet (human gate G2); Windows WPT has only dispatch evidence (`48019398340`) |
+| V7 | Main run produces Windows live pass rate | download `wpt-live-report-windows` | artifact exists, revision = SHA | `BLOCKED` — `main` run pending G2; dispatch `48019398340` did produce `wpt-live-report-windows` (88.49%, 3,405/3,848) as pre-main evidence |
+| V8 | Evidence gate passes on complete artifacts | `python etc/ci/check_wpt_evidence.py --dry-run-json <complete>.json --event push` | exit 0 | `PASSED` — `local` complete push payload → exit 0, "All required WPT evidence artifacts are present" |
+| V9 | Evidence gate fails on missing Windows | `... --dry-run-json <linux-only>.json --event push` | exit 1 with `MISSING` | `PASSED` — `local` Linux-only push payload → exit 1, `MISSING ... wpt-full-logs-windows`, `wpt-live-report-windows` |
+| V10 | Live pass rate rejects revision mismatch | `python etc/ci/wpt_pass_rate.py --reports-dir <mixed>` | `ValueError: Revision mismatch` | `PASSED` — `local=unittest discover -s etc/ci/tests` 13/13; `test_mixed_revisions_are_refused` + `test_expected_revision_mismatch_is_refused` OK |
+| V11 | Scope report explains declared vs executed | download `wpt-scope-report-linux` | declared/included/started/ended table | `PASSED` — run `48040802934` artifact `wpt-scope-report-linux` (60,054 / 0 / 2,079 / 2,079; 31,702 queued) |
+| V12 | Branch `private-search-isolation` has WPT evidence | PR or `WPT` dispatch on the branch | run ID + SHA recorded | `NOT_RUN` — P8.4 is blocked on P8.3/G2 |
+| V13 | Docs separate static expectations from live results | read the three updated docs | static warning + live section | `PASSED` (doc-only) — live sections added to `WPT_CONFORMANCE_BASELINE.md`, `PRODUCTION_REPORT.md`, `PRODUCTION_READINESS.md`; `main` fields explicitly `NOT_RUN` |
+| V14 | No WPT job is skipped on a qualifying run | `gh run view ... --json jobs` | no `skipped` WPT job | `PASSED` (PR) — run `48040802934` has 4/4 WPT chunk jobs success; `main` full run still `BLOCKED` on G2 |
 
 ---
 

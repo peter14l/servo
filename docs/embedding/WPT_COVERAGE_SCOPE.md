@@ -8,10 +8,10 @@ matrix are untouched.
 
 | Item | Value |
 |---|---|
-| Workflow run | [`48028396625`](https://github.com/peter14l/servo/actions/runs/48028396625) |
+| Workflow run | [`48040802934`](https://github.com/peter14l/servo/actions/runs/48040802934) |
 | Event | `pull_request` (PR #14) |
-| Head commit | `0c2507bd1ea2276079f9f8396a6a5a5065e69a52` |
-| Merge commit (`github.sha`) | `6b31b93f42a738b5dba856a8c56b4f7c9f7a7868` |
+| Head commit | `1d2ac3832b1aa924cadf1ff573e680a99cb7763b` |
+| Merge commit (`github.sha`) | `c352e6d24eeb87a797bcbeb333bed24ecbbc4178` |
 | Platform | Linux only (the PR preset does not run Windows WPT) |
 | Chunks | 4 (`linux-pr` preset) |
 | Artifact | `wpt-full-logs-linux` (merged `linux/raw/*.log` and `linux/wptreport/*.json`) |
@@ -29,7 +29,7 @@ python etc/ci/wpt_scope_report.py `
 ```
 
 The `wpt-scope-report-linux` CI artifact was uploaded by the `Process WPT
-Results` job of run `48028396625`; the values in this document are identical to
+Results` job of run `48040802934`; the values in this document are identical to
 the locally computed report from the same inputs.
 
 ## Measured funnel

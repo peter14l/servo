@@ -6,10 +6,11 @@ required, how to read the reports, and what to do when the gate is red.
 
 > **Status:** the `WPT Evidence Gate` job exists in `Main`, and the `main` branch
 > ruleset **P5.4** (`main-wpt-gate`) is active and requires that status check.
-> The gate passed on PR run `48028396625` (final head `0c2507bd1ea2276079f9f8396a6a5a5065e69a52`,
+> The gate passed on PR run `48028396625` (head `0c2507bd1ea2276079f9f8396a6a5a5065e69a52`,
 > PR #14) before the ruleset was created, and the ruleset has since been created
-> (id 29008057). The gate is **enforced** from here on; a merge to `main` still
-> requires a human (G2) approval.
+> (id 29008057). It passed again on validated head
+> `1d2ac3832b1aa924cadf1ff573e680a99cb7763b` (run `48040802934`). The gate is
+> **enforced** from here on; a merge to `main` still requires a human (G2) approval.
 
 ## 1. What runs where
 
@@ -105,7 +106,7 @@ how many assertions passed?* Check, in order:
 ### 4.2 Scope report (`wpt-scope-report-linux`)
 
 The report answers: *how much of the declared suite did the run touch?* The
-measured funnel (run `48028396625`) was:
+measured funnel (run `48040802934`) was:
 
 | Stage | Count |
 |---|---:|

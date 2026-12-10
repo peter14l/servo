@@ -3,26 +3,51 @@
 > [!IMPORTANT]
 > This document is a **static recount of non-default expectations** in `tests/wpt/meta`.
 > It is **not** a live WPT pass-rate measurement. No WPT test execution run has produced
-> this report yet; it reflects metadata recorded in the repository tree.
+> this report; it reflects metadata recorded in the repository tree.
+>
+> Live execution evidence lives elsewhere and must not be conflated with these numbers:
+> `WPT_STRICT_BASELINE.md` (last published live run `45396797175`, 2026-11-24) and, for the
+> declared-vs-executed scope question, `WPT_COVERAGE_SCOPE.md`.
 
-**Generated:** 2026-10-16T14:50:22.419614+00:00 | **Source:** `meta_expectations` (static tree recount)
+**Generated:** 2026-12-07T20:04:50.949299+00:00 | **Source:** `meta_expectations` (static tree recount)
+**Tree:** `8d6b1cf0e6394adda030447ee3237ab700d4112e` (`origin/main` when regenerated 2026-12-08)
+
+## Live execution status (2026-12-10)
+
+> This is the live-execution counterpart to the static recount below. The two must not be
+> conflated: the `146,705 FAIL` count below is recorded metadata, not a live failure count
+> and not a pass rate.
+
+| Item | Value |
+|---|---|
+| Latest `main` full WPT run (Linux 20 + Windows 5) | **`NOT_RUN`** — the CI-gating change is still on PR #14; P8.3 waits on human gate G2 |
+| Latest validated Linux evidence | PR run `48040802934`, head `1d2ac3832b1aa924cadf1ff573e680a99cb7763b` (artifact `wpt-live-report-linux`) |
+| Linux assertion pass rate (executed subset) | **88.37%** (3,313/3,749) |
+| Linux harness `OK` rate (not conformance) | 10.77% (224/2,079); 109 `OK` files still contain failing assertions |
+| Linux declared vs executed | 60,054 declared / 2,079 started / 31,702 left in a runner queue / 26,273 neither (`wpt-scope-report-linux`) |
+| Latest Windows evidence | dispatch run `48019398340`, head `0c8502a51ae129369122a58620f77c43b381c106`; chunks `WPT (1)`, `WPT (2)`, `WPT (4)` **FAILED**, `WPT (3)` and `WPT (5)` succeeded |
+| Windows assertion pass rate (executed subset) | **88.49%** (3,405/3,848); harness `OK` 228/2,083 (10.95%) |
+
+Artifacts are per-run and immutable: download `wpt-live-report-linux`,
+`wpt-live-report-windows`, and `wpt-scope-report-linux` from the run IDs above. The
+inclusion/queue-drop caveat is measured in `docs/embedding/WPT_COVERAGE_SCOPE.md`.
 
 ## Expectations Baseline (Static tree analysis)
 
-- **Total Expectation Files:** 18,753
-- **Total Non-Default Entries:** 154,583
+- **Total Expectation Files:** 18,774
+- **Total Non-Default Entries:** 154,588
 
 ### Outcome Breakdown in `tests/wpt/meta`
 
 | Status | Entry Count | Share of Failures |
 |---|---:|---:|
-| `FAIL` | 146,721 | 94.91% |
-| `ERROR` | 2,591 | 1.68% |
+| `FAIL` | 146,705 | 94.90% |
+| `ERROR` | 2,609 | 1.69% |
 | `NOTRUN` | 2,473 | 1.60% |
-| `TIMEOUT` | 2,386 | 1.54% |
+| `TIMEOUT` | 2,388 | 1.54% |
 | `` | 226 | 0.15% |
 | `PRECONDITION_FAILED` | 122 | 0.08% |
-| `CRASH` | 31 | 0.02% |
+| `CRASH` | 32 | 0.02% |
 | `[FAIL, PASS]` | 20 | 0.01% |
 | `[PASS, FAIL]` | 5 | 0.00% |
 | `[PASS, TIMEOUT]` | 2 | 0.00% |
@@ -37,25 +62,25 @@
 
 | Test Suite | Top Outcomes |
 |---|---|
-| `css` | FAIL: 52,342, TIMEOUT: 248, NOTRUN: 209, ERROR: 141, [FAIL, PASS]: 11 |
-| `html` | FAIL: 27,255, TIMEOUT: 1,027, NOTRUN: 570, : 223, ERROR: 158 |
+| `css` | FAIL: 52,356, TIMEOUT: 248, NOTRUN: 209, ERROR: 141, [FAIL, PASS]: 11 |
+| `html` | FAIL: 27,223, TIMEOUT: 1,027, NOTRUN: 570, : 223, ERROR: 158 |
 | `editing` | FAIL: 23,781, ERROR: 6, TIMEOUT: 5, NOTRUN: 5 |
 | `svg` | FAIL: 8,537, ERROR: 247, TIMEOUT: 86, NOTRUN: 35 |
 | `input-events` | FAIL: 2,974, TIMEOUT: 6, NOTRUN: 4 |
 | `webnn` | FAIL: 2,906, ERROR: 3, NOTRUN: 3 |
 | `service-workers` | FAIL: 2,083, NOTRUN: 161, TIMEOUT: 72, ERROR: 21, CRASH: 1 |
 | `WebCryptoAPI` | FAIL: 2,036, ERROR: 2 |
+| `fetch` | FAIL: 1,419, NOTRUN: 272, ERROR: 148, TIMEOUT: 82, [FAIL, PASS]: 9 |
 | `mimesniff` | FAIL: 1,928 |
-| `fetch` | FAIL: 1,415, NOTRUN: 272, ERROR: 138, TIMEOUT: 82, [FAIL, PASS]: 9 |
 | `url` | FAIL: 1,820, CRASH: 2, ERROR: 1 |
 | `domparsing` | FAIL: 1,609 |
 | `IndexedDB` | FAIL: 1,270, ERROR: 187, TIMEOUT: 17 |
 | `webgl` | FAIL: 1,325 |
-| `dom` | FAIL: 1,239, ERROR: 27, TIMEOUT: 25, NOTRUN: 7, PRECONDITION_FAILED: 6 |
+| `dom` | FAIL: 1,234, ERROR: 27, TIMEOUT: 25, NOTRUN: 7, PRECONDITION_FAILED: 6 |
 | `wasm` | NOTRUN: 423, ERROR: 395, FAIL: 377, TIMEOUT: 102 |
 | `content-security-policy` | FAIL: 767, TIMEOUT: 104, NOTRUN: 62, ERROR: 19, CRASH: 1 |
-| `resource-timing` | FAIL: 814, NOTRUN: 90, TIMEOUT: 31, ERROR: 11, CRASH: 1 |
-| `pointerevents` | FAIL: 750, PRECONDITION_FAILED: 78, TIMEOUT: 39, NOTRUN: 27, ERROR: 18 |
+| `resource-timing` | FAIL: 813, NOTRUN: 90, TIMEOUT: 31, ERROR: 12, CRASH: 1 |
+| `pointerevents` | FAIL: 751, PRECONDITION_FAILED: 78, TIMEOUT: 39, NOTRUN: 27, ERROR: 18 |
 | `webaudio` | FAIL: 832, NOTRUN: 32, ERROR: 17, TIMEOUT: 15 |
 
 ## Cookie Partitioning (CHIPS) Status Note
@@ -64,12 +89,29 @@ Partitioned (`Partitioned`) cookie parsing and storage keying are implemented (`
 
 ## Execution & Regeneration
 
-This baseline and future live execution reports are calculated with `etc/ci/wpt_pass_rate.py`:
+This static baseline and the live execution reports are both calculated with
+`etc/ci/wpt_pass_rate.py`, but from different inputs. Keep them separate.
 
 ```bash
-# Static recount of meta expectations (current tree):
-python etc/ci/wpt_pass_rate.py --meta-dir tests/wpt/meta --output-markdown docs/embedding/WPT_CONFORMANCE_BASELINE.md --output-json docs/embedding/wpt_meta_baseline.json
+# Static recount of meta expectations (this document). Canonical JSON: wpt_baseline.json
+python etc/ci/wpt_pass_rate.py \
+  --meta-dir tests/wpt/meta \
+  --output-markdown docs/embedding/WPT_CONFORMANCE_BASELINE.md \
+  --output-json docs/embedding/wpt_baseline.json
 
-# Live pass-rate calculation from test run logs (once executed):
-python etc/ci/wpt_pass_rate.py --logs-dir <path-to-wpt-logs> --output-markdown docs/embedding/WPT_LIVE_PASS_RATE.md --output-json docs/embedding/wpt_live_baseline.json
+# Live pass rate from executed wptreport JSON (per run, pinned to a revision)
+python etc/ci/wpt_pass_rate.py \
+  --reports-dir <path-to-wptreport> \
+  --expected-revision <sha> \
+  --run-id <run-id> \
+  --output-markdown <live-report>.md \
+  --output-json <live-report>.json
 ```
+
+`--output-markdown` rewrites this file from scratch. It does **not** regenerate the
+`Cookie Partitioning (CHIPS) Status Note` or this section — preserve both by hand when
+regenerating, or generate to a temporary path and merge the tables.
+
+Static expectations record what the tree *tolerates*; they are not results. A `FAIL` entry
+here means "expected to fail", not "failed in a run". Never present the counts above as a
+pass rate.

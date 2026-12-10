@@ -64,19 +64,25 @@ Evidence, not opinion:
 
 ## WPT & CI status (2026-12-10)
 
-- **Per-SHA WPT evidence is now gated in CI** on PR #14 (`wpt-ci-gating`): pull requests run
-  a 4-chunk Linux WPT smoke plus a `WPT Evidence Gate` that fails closed when the required
-  artifacts are missing; the `full` preset (main push / merge queue) adds Windows WPT.
-  `main` has not received this change yet — P8.3 waits on human gate G2.
-- **Latest validated Linux evidence:** PR run `48040802934` (head `1d2ac3832b1`): 4/4 chunks,
-  `Process WPT Results` and `WPT Evidence Gate` succeeded; assertion pass rate **88.37%**
-  (3,313/3,749), harness `OK` 224/2,079 (10.77%), 109 `OK` files with failing assertions.
-  This is an inclusion/queue-filtered subset, **not** a full-suite pass rate.
-- **Declared vs executed:** 60,054 declared, 0 excluded by `include.ini`, 2,079 started,
-  31,702 left in a runner queue. See `docs/embedding/WPT_COVERAGE_SCOPE.md`.
-- **Windows WPT** now executes (dispatch `48019398340`): chunks 1/2/4 failed, chunks 3/5
-  passed; assertion rate 88.49% (3,405/3,848), harness `OK` 228/2,083 (10.95%). Windows
-  conformance is now *measured*, but it is **not green**.
+- **Per-SHA WPT evidence is gated in CI.** Pull requests run a 4-chunk Linux WPT smoke plus a
+  `WPT Evidence Gate` that fails closed when the required artifacts are missing; the `full`
+  preset (`main` push / merge queue) adds Windows WPT. The ruleset `main-wpt-gate` requires
+  that check on `refs/heads/main`. Merged as `1385acbd8e73` (PR #14).
+- **The gate has already caught a real gap:** on the first `main` push (`48605177760`
+  attempt 1) the Windows build died in a pre-existing ccache `unzip` step and the gate failed
+  rather than reporting a Linux-only run as full-platform evidence.
+- **`main` full run, `48605177760` attempt 2 (`1385acbd8e73`):** Linux WPT **20/20 chunks
+  success**, assertion rate **88.21%** (3,405/3,860), harness `OK` 226/2,081 (10.86%);
+  `wpt-live-report-linux`, `wpt-scope-report-linux`, `wpt-full-logs-linux` present. Windows
+  WPT **5/5 chunks executed** — chunks **1 and 2 failed their tests**, 3/4/5 passed — assertion
+  rate **88.59%** (3,386/3,822). `WPT Evidence Gate` **success**; no WPT job skipped.
+- **Declared vs executed:** 20 chunks declare 60,054 tests, `include.ini` excludes 0, 2,079
+  start and finish, 31,574 are left in a runner queue (80 drop events), 26,401 are neither.
+  So this is an inclusion/queue-filtered subset, **not** a full-suite pass rate. See
+  `docs/embedding/WPT_COVERAGE_SCOPE.md`.
+- **Windows conformance is measured but not green.** Two of five chunks fail; per-chunk rates
+  vary between runs (dispatch `48019398340` failed 1/2/4, the `main` run failed 1/2), which is
+  itself evidence of instability rather than a stable baseline.
 - The static `tests/wpt/meta` expectation counts in §1 are metadata, **not** a live pass
   rate. CI gating is tracked in `docs/embedding/WPT_CI_GATING_PLAN.md`.
 
@@ -110,7 +116,7 @@ Evidence, not opinion:
 |---|---|
 | Windows builds, smoketests, unit-tests, packages | **Verified by CI on every push** |
 | C API compiles + tests on Linux/macOS/Windows | **Verified** (`embedding-api.yml`, `windows.yml:capi`) |
-| Web conformance on Windows | **Measured, not green** — Windows WPT runs in `full` and via dispatch (run `48019398340`: chunks 1/2/4 failed, 3/5 passed; 88.49% of executed assertions) |
+| Web conformance on Windows | **Measured, not green** - Windows WPT runs in `full` and via dispatch. `main` run `48605177760` executed all 5 chunks: 1 and 2 failed, 3/4/5 passed (88.59% of executed assertions) |
 | Windowed/GPU present path on Windows | **Not covered by CI** — runners are headless, tests assert windowed context returns `NULL` |
 | This pass's Rust changes (SameSite, panic fix) | **Unverified** — no toolchain here; must be proven by `cargo test -p servo-net` + WPT `cookies`/`same-site`/`fetch` |
 | `examples/c-embedder` vs the real generated header | **Unverified** — only compiled against a stub |
@@ -189,7 +195,7 @@ spec target. Rewriting expectations would game the metric, not fix the engine.
 
 | # | Task | Effort |
 |---|---|---|
-| W1.1 | ~~**Add `.github/workflows/windows-wpt.yml`**~~ — **done**; Windows WPT runs in `full` and by dispatch. Windows conformance is now *measured* (run `48019398340`: chunks 1/2/4 fail; 88.49% of executed assertions), but it is not green. | S |
+| W1.1 | ~~**Add `.github/workflows/windows-wpt.yml`**~~ - **done**; Windows WPT runs in `full` and by dispatch. Windows conformance is now *measured and gated* (`main` run `48605177760` executed all 5 chunks; 1 and 2 fail; 88.59% of executed assertions), but it is not green. | S |
 | W1.2 | Produce a real **pass-rate baseline** — **partially done**; per-run `wpt-live-report-*` artifacts now publish assertion and harness rates separately. A full-suite baseline is still blocked on scope/queue drops. | S |
 | W1.3 | **Target-site driven conformance**: pick a defined set of real sites/workloads, run them, triage failures by root cause, fix the top causes. This is how a small team moves the number meaningfully. | XL |
 | W1.4 | **Upstream everything** to `servo/servo`; do not let this fork diverge (fork divergence makes every future rebase a conformance tax). | ongoing |

@@ -1,5 +1,12 @@
 # WPT Coverage Scope (2026-12-08)
 
+> **Update 2026-12-10 — confirmed on a full `main` run.** The same pipeline was measured on
+> the 20-chunk `main` run `48605177760` attempt 2 (`1385acbd8e73`, artifact
+> `wpt-scope-report-linux`): 60,054 declared, 0 excluded by `include.ini`, 2,079 started and
+> finished, **31,574 left in a runner queue across 80 drop events**, 26,401 neither started
+> nor dropped. The shape and the conclusion below are unchanged; the tables in this document
+> remain the 4-chunk `pull_request` measurement because they are pinned to their own run.
+
 This document measures what the default Servo WPT run actually executes. It is a
 report, not a change: `tests/wpt/include.ini`, `tests/wpt/meta/**`, and the CI
 matrix are untouched.

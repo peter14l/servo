@@ -20,13 +20,17 @@
 
 | Item | Value |
 |---|---|
-| Latest `main` full WPT run (Linux 20 + Windows 5) | **`NOT_RUN`** — the CI-gating change is still on PR #14; P8.3 waits on human gate G2 |
-| Latest validated Linux evidence | PR run `48040802934`, head `1d2ac3832b1aa924cadf1ff573e680a99cb7763b` (artifact `wpt-live-report-linux`) |
-| Linux assertion pass rate (executed subset) | **88.37%** (3,313/3,749) |
-| Linux harness `OK` rate (not conformance) | 10.77% (224/2,079); 109 `OK` files still contain failing assertions |
-| Linux declared vs executed | 60,054 declared / 2,079 started / 31,702 left in a runner queue / 26,273 neither (`wpt-scope-report-linux`) |
-| Latest Windows evidence | dispatch run `48019398340`, head `0c8502a51ae129369122a58620f77c43b381c106`; chunks `WPT (1)`, `WPT (2)`, `WPT (4)` **FAILED**, `WPT (3)` and `WPT (5)` succeeded |
-| Windows assertion pass rate (executed subset) | **88.49%** (3,405/3,848); harness `OK` 228/2,083 (10.95%) |
+| Latest `main` full WPT run (Linux 20 + Windows 5) | `48605177760` attempt 2, `main` at `1385acbd8e733609edfee3efebd2c546b67b5a47`; **`WPT Evidence Gate` success** |
+| Linux chunks | **20/20 success**; `wpt-full-logs-linux`, `wpt-live-report-linux`, `wpt-scope-report-linux` present |
+| Linux assertion pass rate (executed subset) | **88.21%** (3,405/3,860), 22 report objects |
+| Linux harness `OK` rate (not conformance) | 10.86% (226/2,081); 111 `OK` files still contain failing assertions |
+| Linux declared vs executed | 20 chunks: 60,054 declared / 0 excluded by `include.ini` / 2,079 started / 2,079 ended / 31,574 left in a runner queue / 80 queue-drop events / 26,401 neither (`wpt-scope-report-linux`) |
+| Windows chunks | 5/5 **executed**, but **chunks 1 and 2 failed their tests**; 3, 4, 5 passed. `wpt-full-logs-windows` and `wpt-live-report-windows` present |
+| Windows assertion pass rate (executed subset) | **88.59%** (3,386/3,822), 7 report objects; harness `OK` 226/2,081 (10.86%); 109 `OK` files with failing assertions |
+| Pre-merge Linux evidence (history) | PR run `48040802934` (head `1d2ac3832b1`, 4 chunks): 88.37% (3,313/3,749); scope 31,702 queued / 16 drop events |
+
+The Windows row is the honest one: the platform now **executes** and publishes a rate, and
+two of its five chunks fail. That is measured conformance, not a green Windows platform.
 
 Artifacts are per-run and immutable: download `wpt-live-report-linux`,
 `wpt-live-report-windows`, and `wpt-scope-report-linux` from the run IDs above. The

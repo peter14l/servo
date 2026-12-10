@@ -264,14 +264,16 @@ main push / merge_group / Main dispatch
 | 4 — Live pass rate | 3 | 2 | 0 | 2 | 0 | 1 | 0 | 0 |
 | 5 — Evidence gate | 4 | 3 | 0 | 3 | 0 | 1 | 0 | 0 |
 | 6 — Scope diagnostic | 4 | 4 | 0 | 3 | 0 | 0 | 0 | 1 |
-| 7 — Documentation | 5 | 5 | 4 | 1 | 0 | 0 | 0 | 0 |
-| 8 — Validation & rollout | 5 | 5 | 0 | 2 | 0 | 2 | 0 | 1 |
-| 9 — Optional hardening | 4 | 0 | 0 | 0 | 0 | 4 | 0 | 0 |
-| **Total** | **41** | **33** | **4** | **24** | **0** | **10** | **0** | **3** |
+| 7 — Documentation | 5 | 5 | 0 | 5 | 0 | 0 | 0 | 0 |
+| 8 — Validation & rollout | 5 | 5 | 0 | 3 | 0 | 2 | 0 | 0 |
+| 9 — Optional hardening | 4 | 0 | 1 | 0 | 0 | 3 | 0 | 0 |
+| **Total** | **41** | **33** | **1** | **29** | **0** | **9** | **0** | **2** |
 
 ### 6.3 Canonical ticket tracker
 
-Update the `State` and `Evidence` columns in place. Do not delete rows.
+Update the `State` and `Evidence` columns in place. Do not delete rows. This table is
+the only authoritative state: the `- **State:**` lines in the §7 ticket descriptions
+record each ticket's state when it was written and are deliberately not maintained.
 
 | ID | Work item | Depends on | Required | State | Evidence / notes |
 |---|---|---|---|---|---|
@@ -302,17 +304,17 @@ Update the `State` and `Evidence` columns in place. Do not delete rows.
 | P6.2 | Wire scope report into Linux WPT | P6.1, P4.1 | yes | `PASSED` | final PR run `48040802934` produced `wpt-scope-report-linux` (declared 60,054 / started 2,079 / dropped 31,702) |
 | P6.3 | Write `WPT_COVERAGE_SCOPE.md` | P6.2 | yes | `PASSED` | final PR run `48040802934` artifact `wpt-scope-report-linux` → 60,054 declared / 0 excluded / 2,079 started / 31,702 dropped (doc-only) |
 | P6.4 | Human decision on `include.ini` scope | P6.3 | yes | `BLOCKED` | human gate; recommendation in the doc: keep current scope, investigate queue drops first |
-| P7.1 | Update `WPT_CONFORMANCE_BASELINE.md` | P6.3, P8.3 | yes | `DONE` | additive "Live execution status (2026-12-10)" section pinned to PR run `48040802934` / Windows dispatch `48019398340`; the `main` full-run row is explicitly `NOT_RUN` pending P8.3/G2 (doc-only) |
-| P7.2 | Update `PRODUCTION_REPORT.md` | P8.3 | yes | `DONE` | additive "WPT & CI status (2026-12-10)" section + W1.1/W1.2 and §2.2 updates; no C API/W5 edits; main-run fields pending P8.3/G2 (doc-only) |
-| P7.3 | Update `PRODUCTION_READINESS.md` | P8.3 | yes | `DONE` | additive C1 evidence row uses subset runs, keeps ★★☆☆☆ and does not upgrade C1; main-run fields pending P8.3/G2 (doc-only) |
-| P7.4 | Update `BROWSERD_PUBLIC_RELEASE_TRACKER.md` | P8.3 | yes | `DONE` | self-contained note under REL-0; additive only (no renumber/reflow) to limit the known `private-search-isolation` merge conflict (doc-only) |
+| P7.1 | Update `WPT_CONFORMANCE_BASELINE.md` | P6.3, P8.3 | yes | `PASSED` | additive "Live execution status" section now carries the `main` run `48605177760` numbers (Linux 20 chunks, 88.21% of 3,860 assertions; Windows 5 chunks, 88.59% of 3,822) and keeps the PR-only numbers as pre-merge history (doc-only) |
+| P7.2 | Update `PRODUCTION_REPORT.md` | P8.3 | yes | `PASSED` | additive "WPT & CI status" section + W1.1/W1.2 and §2.2 updates; `main` fields filled from run `48605177760`; no C API/W5 edits (doc-only) |
+| P7.3 | Update `PRODUCTION_READINESS.md` | P8.3 | yes | `PASSED` | additive C1 evidence row now cites the `main` run; keeps ★★☆☆☆ and does not upgrade C1 (doc-only) |
+| P7.4 | Update `BROWSERD_PUBLIC_RELEASE_TRACKER.md` | P8.3 | yes | `PASSED` | self-contained note under REL-0, additive only (no renumber/reflow) (doc-only) |
 | P7.5 | Write `WPT_CI_GATING.md` operator guide | P5.2, P6.2 | yes | `PASSED` | `local=docs/embedding/WPT_CI_GATING.md` — triggers, artifacts, gate failure playbook, local repro, cost, limits (doc-only) |
 | P8.1 | Local verification suite | P2.1, P3.2, P4.1, P5.1, P6.1 | yes | `PASSED` | `local=unittest servo.try_parser` 11 OK; `local=unittest discover etc/ci/tests` 13 OK; parser `full`/`linux-pr` matrices correct; YAML parse OK; `git diff --check` clean; static recount exit 0 |
 | P8.2 | PR verification (smoke + gate) | P8.1 | yes | `PASSED` | final PR run `48040802934`: 4/4 WPT chunks success, `Process WPT Results` success, `WPT Evidence Gate` success; run red only on pre-existing `Lint` + `Result` |
-| P8.3 | `main` verification (full + Windows) | P8.2 | yes | `BLOCKED` | human gate **G2** must approve merging PR #14 to `main`; after merge, run the `main` full matrix and record Linux 20 + Windows 5 artifacts |
+| P8.3 | `main` verification (full + Windows) | P8.2 | yes | `PASSED` | `run=48605177760 attempt=2 sha=1385acbd8e733609edfee3efebd2c546b67b5a47` — Linux WPT 20/20 chunks success (`wpt-full-logs-linux`, `wpt-live-report-linux`, 88.21% of 3,860 assertions); Windows WPT 5/5 chunks executed (`wpt-full-logs-windows`, `wpt-live-report-windows`, 88.59% of 3,822) with chunks 1 and 2 failing their tests (measured conformance, not skipped); `WPT Evidence Gate` success; attempt 1 Windows build aborted in the pre-existing ccache `unzip` step and was re-run, not bypassed |
 | P8.4 | Validate `private-search-isolation` | P8.3 | yes | `NOT_RUN` | depends on P8.3 |
 | P8.5 | Audit close-out / tracker finalization | P8.4 | yes | `NOT_RUN` | |
-| P9.1 | Add targeted `WPT` workflow | P8.1 | no | `NOT_RUN` | recommended |
+| P9.1 | Add targeted `WPT` workflow | P8.1 | no | `DONE` | `.github/workflows/wpt.yml` added from Appendix B.4; pulled ahead of its "after P8.5" slot because `workflow_dispatch` runs `fail-fast full`, which cancels the whole matrix when the pre-existing `Lint` fails and so blocked P8.4; live acceptance is the P8.4 dispatch |
 | P9.2 | Add macOS WPT to `full` | P8.3 | no | `NOT_RUN` | |
 | P9.3 | Nightly / every-push WPT | P8.3 | no | `NOT_RUN` | |
 | P9.4 | Persistent pass-rate dashboard | P4.3 | no | `NOT_RUN` | |
@@ -362,6 +364,10 @@ Append one row per state change. Do not rewrite history.
 | 2026-12-10 | P7.1–P7.4 | `NOT_RUN` → `DONE` | PR run `48040802934`; Windows dispatch `48019398340` | Additive live-status sections added to `WPT_CONFORMANCE_BASELINE.md`, `PRODUCTION_REPORT.md`, `PRODUCTION_READINESS.md`, `BROWSERD_PUBLIC_RELEASE_TRACKER.md`; each states the `main` full run is `NOT_RUN` pending P8.3/G2 (doc-only) |
 | 2026-12-10 | §8 V1–V14 | `NOT_RUN` → measured | local checks + runs above | V1–V5, V8–V11, V13, V14 `PASSED`; V6/V7 `BLOCKED` on G2; V12 `NOT_RUN` pending P8.4 |
 | 2026-12-10 | P8.3 | `NOT_RUN` → `BLOCKED` | — | Needs human **G2** approval to merge PR #14; after merge run the `main` full matrix and record Linux 20 + Windows 5 evidence |
+| 2026-12-10 | P8.3 | `BLOCKED` → `PASSED` | run `48605177760` attempt 2 (SHA `1385acbd8e733609edfee3efebd2c546b67b5a47`) | Human gate **G2** approved; PR #14 merged as `1385acbd8e73`. Linux WPT 20/20 chunks success, 88.21% of 3,860 assertions. Windows WPT 5/5 chunks executed (chunks 1 and 2 failed their tests, 3/4/5 passed), 88.59% of 3,822 assertions. Both artifact pairs present; `WPT Evidence Gate` success; no WPT job skipped. Attempt 1 aborted in the pre-existing ccache `unzip` step and was re-run, not bypassed |
+| 2026-12-10 | P7.1–P7.4 | `DONE` → `PASSED` | run `48605177760` | The `main` run fields the docs were holding open are now filled with real numbers; the docs already separated static expectations from live results and do not upgrade any verdict (doc-only) |
+| 2026-12-10 | §8 V6, V7 | `BLOCKED` → `PASSED` | run `48605177760` | `main` executed the Windows WPT matrix and produced `wpt-live-report-windows` at revision `1385acbd8e73` |
+| 2026-12-10 | P9.1 | `NOT_RUN` → `DONE` | `.github/workflows/wpt.yml` | Added from Appendix B.4, pulled ahead of its "after P8.5" slot: `workflow_dispatch` runs `fail-fast full`, so the pre-existing `Lint` failure cancelled the entire P8.4 matrix (11 jobs, zero WPT). Live acceptance is the P8.4 dispatch |
 
 ### 6.5 Tracker update protocol
 
@@ -1374,8 +1380,8 @@ Fill the **Result** column with `PASSED`, `FAILED`, `BLOCKED`, or `NOT_RUN` and 
 | V3 | Parser unit tests pass | `PYTHONPATH=python python -m unittest servo.try_parser -v` | all pass | `PASSED` — 11 tests OK |
 | V4 | PR run uses the smoke config | `gh run view <pr-run-id> --json jobs` | `Linux (Unit Tests, WPT)` + `Lint` | `PASSED` — run `48040802934` jobs include `Linux (Unit Tests, WPT)` and `Lint` |
 | V5 | PR run produces Linux WPT evidence | `gh run download <pr-run-id> --name wpt-live-report-linux` | artifact exists | `PASSED` — run `48040802934` artifacts `wpt-full-logs-linux`, `wpt-live-report-linux`, `wpt-scope-report-linux` (none expired) |
-| V6 | Main run executes Windows WPT | `gh run view <main-run-id> --json jobs` | `Windows / WPT` present, not skipped | `BLOCKED` — no `main` run with this change yet (human gate G2); Windows WPT has only dispatch evidence (`48019398340`) |
-| V7 | Main run produces Windows live pass rate | download `wpt-live-report-windows` | artifact exists, revision = SHA | `BLOCKED` — `main` run pending G2; dispatch `48019398340` did produce `wpt-live-report-windows` (88.49%, 3,405/3,848) as pre-main evidence |
+| V6 | Main run executes Windows WPT | `gh run view <main-run-id> --json jobs` | `Windows / WPT` present, not skipped | `PASSED` — run `48605177760` attempt 2 has `WPT (1)`–`WPT (5)` all executed (1 and 2 failed their tests, 3/4/5 passed); none skipped |
+| V7 | Main run produces Windows live pass rate | download `wpt-live-report-windows` | artifact exists, revision = SHA | `PASSED` — `wpt-live-report-windows` from run `48605177760`, revision `1385acbd8e73`, 88.59% (3,386/3,822) over 7 report objects |
 | V8 | Evidence gate passes on complete artifacts | `python etc/ci/check_wpt_evidence.py --dry-run-json <complete>.json --event push` | exit 0 | `PASSED` — `local` complete push payload → exit 0, "All required WPT evidence artifacts are present" |
 | V9 | Evidence gate fails on missing Windows | `... --dry-run-json <linux-only>.json --event push` | exit 1 with `MISSING` | `PASSED` — `local` Linux-only push payload → exit 1, `MISSING ... wpt-full-logs-windows`, `wpt-live-report-windows` |
 | V10 | Live pass rate rejects revision mismatch | `python etc/ci/wpt_pass_rate.py --reports-dir <mixed>` | `ValueError: Revision mismatch` | `PASSED` — `local=unittest discover -s etc/ci/tests` 13/13; `test_mixed_revisions_are_refused` + `test_expected_revision_mismatch_is_refused` OK |

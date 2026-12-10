@@ -1,0 +1,52 @@
+name: WPT
+
+# Targeted WPT run for a single branch, without the full `Main` matrix.
+#
+# Use this to answer "what is the WPT state of this branch?" when `Main` would
+# otherwise be blocked by unrelated jobs (e.g. a pre-existing `Lint` failure that
+# `fail-fast` turns into a whole-matrix cancellation). This workflow runs WPT
+# only; it does not gate merges and it does not replace the `WPT Evidence Gate`
+# in `Main`, which remains the required per-SHA evidence check.
+
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: "Which platform to test"
+        required: true
+        default: "both"
+        type: choice
+        options: ["linux", "windows", "both"]
+      profile:
+        required: true
+        default: "checked-release"
+        type: choice
+        options: ["checked-release", "release", "production", "debug"]
+      wpt-args:
+        default: ""
+        required: false
+        type: string
+      number-of-wpt-chunks:
+        default: 20
+        required: false
+        type: number
+
+jobs:
+  linux:
+    if: ${{ inputs.platform == 'linux' || inputs.platform == 'both' }}
+    uses: ./.github/workflows/linux.yml
+    with:
+      profile: ${{ inputs.profile }}
+      wpt: true
+      wpt-args: ${{ inputs.wpt-args }}
+      number-of-wpt-chunks: ${{ inputs.number-of-wpt-chunks }}
+    secrets: inherit
+
+  windows:
+    if: ${{ inputs.platform == 'windows' || inputs.platform == 'both' }}
+    uses: ./.github/workflows/windows.yml
+    with:
+      profile: ${{ inputs.profile }}
+      wpt: true
+      wpt-args: ${{ inputs.wpt-args }}
+    secrets: inherit

@@ -98,7 +98,7 @@ ecosystem maturity.
 
 | Criterion | Rating | Evidence |
 |---|---|---|
-| C1 Web conformance | ★★☆☆☆ | No full-suite, per-platform live pass rate exists. Last executed evidence is run `48040802934` on `1d2ac3832b1` (Linux, 4-chunk inclusion/queue-filtered subset: 88.37% of assertions, 224/2,079 harness `OK`); Windows dispatch `48019398340` executed 5 chunks but chunks 1/2/4 failed (88.49% of executed assertions). Static `tests/wpt/meta` expectations are **not** a pass rate. See `WPT_CI_GATING_PLAN.md` and `WPT_COVERAGE_SCOPE.md`. |
+| C1 Web conformance | ★★☆☆☆ | No full-suite pass rate exists, and no platform is green. `main` full run `48605177760` attempt 2 (`1385acbd8e73`): Linux 20/20 chunks, 88.21% of 3,860 assertions, harness `OK` 226/2,081; Windows 5/5 chunks executed but chunks 1 and 2 failed, 88.59% of 3,822 assertions. Both are inclusion/queue-filtered subsets (31,574 of 60,054 declared tests left in a runner queue). Static `tests/wpt/meta` expectations are **not** a pass rate. See `WPT_CI_GATING_PLAN.md` and `WPT_COVERAGE_SCOPE.md`. |
 
 ---
 

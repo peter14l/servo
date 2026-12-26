@@ -1,15 +1,20 @@
 #!/usr/bin/env python3
+
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
 """Fail if C API sources contain panic/unwrap-style constructs.
 
 The C ABI boundary must not panic across extern "C". Servo's C API wrappers
 should convert failures to ServoError/null/false. This is a lightweight static
 guard; it complements tests/fuzzing.
 """
+
 from __future__ import annotations
 
 import pathlib
 import re
-import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 CAPI = ROOT / "ffi" / "capi"

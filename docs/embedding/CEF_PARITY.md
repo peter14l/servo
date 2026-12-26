@@ -64,7 +64,7 @@ and readiness) and [`ROADMAP.md`](ROADMAP.md) (sequencing).
 | Frame load | `CefFrame::LoadURL` | `WebView::load` (main frame) | Partial | Main frame only. |
 | Execute JS | `CefFrame::ExecuteJavaScript` | `WebView::evaluate_javascript(script, callback) -> Result<JSValue, JavaScriptEvaluationError>` | **Exposed** | *(done on this branch)* C: `servo_webview_evaluate_javascript(webview, script, callback, user_data)`; the callback receives JSON text plus an error string. No user-gesture flag (next row). |
 | Execute JS with gesture | `CefFrame::ExecuteJavaScriptWithUserGesture` | `UserActivation` in script thread | **Deferred** | Deferred per W4.8. Standard user gestures are handled automatically via DOM input events (`UserActivation::handle_user_activation_notification`). |
-| Frame messaging | `CefFrame::PostMessage`, `CefProcessMessage`, `ProcessMessage` | `MessageRouter` (`message_router.rs`) + `WebView::{post_message, add_message_handler, remove_message_handler}`; JS `window.servoMessageRouter` | **Partial/Exposed** | Native→JS via `servo_webview_post_message` + `CustomEvent`; JS→native via `servo_webview_add_message_handler` + `navigator.sendBeacon` to `servo:message` scheme. JS API: `postMessage`, `addEventListener`, `removeEventListener`. |
+| Frame messaging | `CefFrame::PostMessage`, `CefProcessMessage`, `ProcessMessage` | `MessageRouter` (`message_router.rs`) + `WebView::{post_message, add_message_handler, remove_message_handler}`; JS `window.servoMessageRouter` | **Partial/Exposed** | Native→JS via `servo_webview_post_message` + listener callback; JS→native via `servo_webview_add_message_handler` + `navigator.sendBeacon` to `servo:message` scheme. JS API: `postMessage`, `addEventListener`, `removeEventListener`. |
 
 ---
 

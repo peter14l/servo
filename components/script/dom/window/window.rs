@@ -3259,7 +3259,7 @@ impl Window {
                     ScrollContainerResponse::Element(parent_node_address, overflow) => {
                         let node = unsafe { from_untrusted_node_address(parent_node_address) };
                         (
-                            ScrollingBoxSource::Element(DomRoot::downcast(node?)),
+                            ScrollingBoxSource::Element(DomRoot::downcast(node?)?),
                             overflow,
                         )
                     },
@@ -3859,7 +3859,7 @@ impl Window {
         let image_cache = self.image_cache();
         for image in pending_images {
             let id = image.id;
-            let Some(node) = unsafe { from_untrusted_node_address(image.node) } else {
+            let Some(node) = (unsafe { from_untrusted_node_address(image.node) }) else {
                 continue;
             };
 
@@ -3896,7 +3896,7 @@ impl Window {
         }
 
         for image in pending_rasterization_images {
-            let Some(node) = unsafe { from_untrusted_node_address(image.node) } else {
+            let Some(node) = (unsafe { from_untrusted_node_address(image.node) }) else {
                 continue;
             };
 
@@ -3920,7 +3920,7 @@ impl Window {
         }
 
         for node in pending_svg_element_for_serialization.into_iter() {
-            let Some(node) = unsafe { from_untrusted_node_address(node) } else {
+            let Some(node) = (unsafe { from_untrusted_node_address(node) }) else {
                 continue;
             };
             let svg = node.downcast::<SVGSVGElement>().unwrap();
@@ -3937,7 +3937,7 @@ impl Window {
     ) {
         for action_request in actions {
             let target_opaque = action_request.target;
-            let Some(target) = unsafe { from_untrusted_node_address(target_opaque.into()) } else {
+            let Some(target) = (unsafe { from_untrusted_node_address(target_opaque.into()) }) else {
                 continue;
             };
             if action_request.action == Action::Click {

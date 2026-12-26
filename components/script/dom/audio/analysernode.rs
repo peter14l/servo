@@ -119,7 +119,7 @@ impl AnalyserNode {
             let this = this.clone();
             task_source.queue(task!(append_analysis_block: move || {
                 let this = this.root();
-                if let Some(block) = block {
+                if let Ok(block) = block {
                     this.push_block(block)
                 }
             }));
@@ -128,7 +128,7 @@ impl AnalyserNode {
             Err(e) => {
                 log::warn!("Failed to create AnalyserNode callback: {e:?}");
                 return Err(Error::Operation(Some(
-                    c"Failed to create AnalyserNode callback".to_owned(),
+                    "Failed to create AnalyserNode callback".to_owned(),
                 )));
             },
         };

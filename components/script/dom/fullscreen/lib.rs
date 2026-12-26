@@ -241,9 +241,7 @@ impl DocumentOrShadowRoot {
         let retargeted = fullscreen_element?
             .upcast::<EventTarget>()
             .retarget(node.upcast());
-        let Some(candidate) = DomRoot::downcast::<Element>(retargeted) else {
-            return None;
-        };
+        let candidate = DomRoot::downcast::<Element>(retargeted)?;
 
         // Step 3. If candidate and this are in the same tree, then return candidate.
         if *candidate

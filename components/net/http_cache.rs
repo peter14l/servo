@@ -677,10 +677,7 @@ fn handle_range_request(
         };
         let bound = range_spec
             .satisfiable_ranges(body_len.try_into().unwrap_or(0))
-            .next();
-        let Some(bound) = bound else {
-            return None;
-        };
+            .next()?;
         match bound {
             (Bound::Included(beginning), Bound::Included(end)) => {
                 if let ResponseBody::Done(ref body) = *complete_resource.body.lock() {

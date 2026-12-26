@@ -203,7 +203,7 @@ pub(crate) fn handle_get_root_node(
         .find_document(pipeline)
         .map(DomRoot::upcast::<Node>)
         .inspect(|node| {
-            if let Some(pipeline_state) = state.mut_pipeline_state_for(pipeline) {
+            if let Some(mut pipeline_state) = state.mut_pipeline_state_for(pipeline) {
                 pipeline_state.register_node(node);
             }
         })
@@ -222,7 +222,7 @@ pub(crate) fn handle_get_document_element(
         .find_document(pipeline)
         .and_then(|document| document.GetDocumentElement())
         .inspect(|element| {
-            if let Some(pipeline_state) = state.mut_pipeline_state_for(pipeline) {
+            if let Some(mut pipeline_state) = state.mut_pipeline_state_for(pipeline) {
                 pipeline_state.register_node(element.upcast());
             }
         })

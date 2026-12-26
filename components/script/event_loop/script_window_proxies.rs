@@ -157,9 +157,7 @@ impl ScriptWindowProxies {
         webview_id: WebViewId,
         pipeline_id: PipelineId,
     ) -> Option<(BrowsingContextId, Option<PipelineId>)> {
-        let Ok((result_sender, result_receiver)) = generic_channel::channel() else {
-            return None;
-        };
+        let (result_sender, result_receiver) = generic_channel::channel()?;
         let msg = ScriptToConstellationMessage::GetBrowsingContextInfo(pipeline_id, result_sender);
         senders
             .pipeline_to_constellation_sender

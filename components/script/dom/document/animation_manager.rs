@@ -770,11 +770,11 @@ pub(crate) struct TransitionOrAnimationEvent {
 
 /// Inserts [opaque_node] into [rooted_nodes], if it isn't already present. This should be
 /// called immediately after a restyle, to ensure that these addresses are still valid.
+#[expect(unsafe_code)]
 fn root_node(
     rooted_nodes: &mut FxHashMap<NoTrace<OpaqueNode>, Dom<Node>>,
     opaque_node: OpaqueNode,
 ) {
-    #[expect(unsafe_code)]
     let address = UntrustedNodeAddress(opaque_node.0 as *const c_void);
     if let Some(node) = unsafe { from_untrusted_node_address(address) } {
         rooted_nodes.insert(NoTrace(opaque_node), Dom::from_ref(&*node));

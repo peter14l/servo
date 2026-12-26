@@ -249,10 +249,7 @@ impl DocumentOrShadowRoot {
                 // layout has run and any OpaqueNodes that no longer refer to real nodes are gone.
                 let address = UntrustedNodeAddress(result.node.0 as *const c_void);
                 let resolved = unsafe { node::from_untrusted_node_address(address) };
-                let Some(node) = resolved else {
-                    continue;
-                };
-                self.retarget_hit_test_result(this, &node)
+                resolved.and_then(|node| self.retarget_hit_test_result(this, &node))
             })
             .collect();
 

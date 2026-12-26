@@ -1490,20 +1490,20 @@ impl WebViewDelegate for ServoWebViewDelegate {
                         SelectElementOptionOrOptgroup::Option(option) => {
                             label_cstrings
                                 .push(CString::new(option.label.as_str()).unwrap_or_default());
-                                let label_ptr = label_cstrings
-                                    .last()
-                                    .map_or(std::ptr::null(), |value| value.as_ptr());
-                                c_options.push(ServoSelectElementOptionOrOptgroup {
-                                    tag: 0,
-                                    option: ServoSelectElementOption {
-                                        id: option.id,
-                                        label: label_ptr,
-                                        is_disabled: option.is_disabled,
-                                    },
-                                    optgroup_label: std::ptr::null(),
-                                    optgroup_options: std::ptr::null(),
-                                    optgroup_options_count: 0,
-                                });
+                            let label_ptr = label_cstrings
+                                .last()
+                                .map_or(std::ptr::null(), |value| value.as_ptr());
+                            c_options.push(ServoSelectElementOptionOrOptgroup {
+                                tag: 0,
+                                option: ServoSelectElementOption {
+                                    id: option.id,
+                                    label: label_ptr,
+                                    is_disabled: option.is_disabled,
+                                },
+                                optgroup_label: std::ptr::null(),
+                                optgroup_options: std::ptr::null(),
+                                optgroup_options_count: 0,
+                            });
                         },
                         SelectElementOptionOrOptgroup::Optgroup { label, options } => {
                             label_cstrings.push(CString::new(label.as_str()).unwrap_or_default());

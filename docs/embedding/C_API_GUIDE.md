@@ -322,7 +322,11 @@ void servo_options_set_background_hang_monitor(ServoOptions*, bool);
 void servo_options_set_hang_monitor_kill_script(ServoOptions*, bool);
 void servo_options_set_sandbox(ServoOptions*, bool);
 void servo_options_set_temporary_storage(ServoOptions*, bool);
-void servo_options_set_ignore_certificate_errors(ServoOptions*, bool);
+/* INSECURE / DEBUG ONLY: disables TLS certificate validation.
+ * Do not enable for untrusted web content or production embedding.
+ * As of batch 2 hardening, enabling also requires SERVO_ALLOW_INSECURE_CERTS=1
+ * in the process environment; otherwise the request is rejected with a warning. */
+int servo_options_set_ignore_certificate_errors(ServoOptions*, bool); /* returns ServoError */
 void servo_options_set_unminify_js(ServoOptions*, bool);
 void servo_options_set_unminify_css(ServoOptions*, bool);
 void servo_options_set_config_dir(ServoOptions*, const char*);

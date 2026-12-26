@@ -32,6 +32,16 @@ jobs:
       - name: Run cargo-deny
         run: cargo deny check advisories bans licenses sources
 
+  capi-static-guard:
+    name: C API panic/unwrap guard
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+      - name: Check C API has no panic/unwrap macros
+        run: python3 etc/ci/check_capi_no_panics.py
+
   python-audit:
     name: Python dependency audit (non-blocking)
     runs-on: ubuntu-24.04

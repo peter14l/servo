@@ -158,7 +158,7 @@ impl OfflineAudioContextMethods<crate::DomTypeHolder> for OfflineAudioContext {
                     .lock()
                     .unwrap()
                     .extend_from_slice((*buffer).as_ref());
-                let _ = sender.lock().unwrap().send(());
+                let _ = sender.lock().unwrap_or_else(|e| e.into_inner()).send(());
             }));
 
         let this = Trusted::new(self);
@@ -173,7 +173,7 @@ impl OfflineAudioContextMethods<crate::DomTypeHolder> for OfflineAudioContext {
                 let _ = receiver.recv();
                 task_source.queue(task!(resolve: move |cx| {
                     let this = this.root();
-                    let processed_audio = processed_audio.lock().unwrap();
+                    let processed_audio = processed_audio.lock().unwrap_or_else(|e| e.into_inner());
                     let mut processed_audio: Vec<_> = processed_audio
                         .chunks(this.length as usize)
                         .map(|channel| channel.to_vec())

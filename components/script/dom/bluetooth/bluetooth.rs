@@ -285,7 +285,7 @@ pub(crate) fn response_async<T: AsyncBluetoothListener + DomObject + 'static>(
             T: AsyncBluetoothListener + DomObject,
         {
             fn run_once(self, cx: &mut JSContext) {
-                let mut context = self.context.lock().unwrap();
+                let mut context = self.context.lock().unwrap_or_else(|e| e.into_inner());
                 context.response(cx, self.action);
             }
         }

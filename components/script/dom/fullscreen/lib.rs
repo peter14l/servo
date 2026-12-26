@@ -146,7 +146,7 @@ impl Document {
             TaskSourceName::DOMManipulation,
         );
         let msg = MainThreadScriptMsg::Common(script_msg);
-        self.window().main_thread_script_chan().send(msg).unwrap();
+        let _ = self.window().main_thread_script_chan().send(msg);
 
         promise
     }
@@ -174,7 +174,9 @@ impl Document {
 
         // TODO(#42067): Implement step 3-7, handling fullscreen's propagation across navigables.
 
-        let element = self.fullscreen_element().unwrap();
+        let Some(element) = self.fullscreen_element() else {
+            return promise;
+        };
         let window = self.window();
 
         // Step 10
@@ -196,7 +198,7 @@ impl Document {
             TaskSourceName::DOMManipulation,
         );
         let msg = MainThreadScriptMsg::Common(script_msg);
-        window.main_thread_script_chan().send(msg).unwrap();
+        let _ = window.main_thread_script_chan().send(msg);
 
         promise
     }
@@ -239,8 +241,9 @@ impl DocumentOrShadowRoot {
         let retargeted = fullscreen_element?
             .upcast::<EventTarget>()
             .retarget(node.upcast());
-        // It's safe to unwrap downcasting to `Element` because `retarget` either returns `fullscreen_element` or a host of `fullscreen_element` and hosts are always elements.
-        let candidate = DomRoot::downcast::<Element>(retargeted).unwrap();
+        let Some(candidate) = DomRoot::downcast::<Element>(retargeted) else {
+            return None;
+        };
 
         // Step 3. If candidate and this are in the same tree, then return candidate.
         if *candidate

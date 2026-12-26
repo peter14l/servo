@@ -676,9 +676,11 @@ fn handle_range_request(
             _ => 0,
         };
         let bound = range_spec
-            .satisfiable_ranges(body_len.try_into().unwrap())
-            .next()
-            .unwrap();
+            .satisfiable_ranges(body_len.try_into().unwrap_or(0))
+            .next();
+        let Some(bound) = bound else {
+            return None;
+        };
         match bound {
             (Bound::Included(beginning), Bound::Included(end)) => {
                 if let ResponseBody::Done(ref body) = *complete_resource.body.lock() {
@@ -735,7 +737,10 @@ fn handle_range_request(
             let Some(body_len) = content_range.as_ref().and_then(|range| range.bytes_len()) else {
                 continue;
             };
-            match range_spec.satisfiable_ranges(body_len - 1).next().unwrap() {
+            let Some(bound) = range_spec.satisfiable_ranges(body_len.saturating_sub(1)).next() else {
+                continue;
+            };
+            match bound {
                 (Bound::Included(beginning), Bound::Included(end)) => {
                     let (res_beginning, res_end) = match content_range {
                         Some(range) => {

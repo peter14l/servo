@@ -595,7 +595,12 @@ pub unsafe extern "C" fn servo_value_get_dictionary(
         };
         let mut dict = ServoDictionaryValue::new();
         *dict.get_map_mut() = map.clone();
-        unsafe { *out_dict = Box::into_raw(Box::new(dict)) };
+        let dict_ptr = Box::into_raw(Box::new(dict));
+        crate::handle_registry::register(
+            dict_ptr,
+            crate::handle_registry::HandleKind::DictionaryValue,
+        );
+        unsafe { *out_dict = dict_ptr };
         ServoError::Ok
     })
 }
@@ -625,7 +630,9 @@ pub unsafe extern "C" fn servo_value_get_list(
         };
         let mut list_value = ServoListValue::new();
         *list_value.get_list_mut() = list.clone();
-        unsafe { *out_list = Box::into_raw(Box::new(list_value)) };
+        let list_ptr = Box::into_raw(Box::new(list_value));
+        crate::handle_registry::register(list_ptr, crate::handle_registry::HandleKind::ListValue);
+        unsafe { *out_list = list_ptr };
         ServoError::Ok
     })
 }
@@ -912,8 +919,12 @@ pub unsafe extern "C" fn servo_dictionary_get_key(
         let map = dict.get_map();
         match map.get(&key_str) {
             Some(value) => {
-                let new_value = Box::new(value.clone());
-                unsafe { *out_value = Box::into_raw(new_value) };
+                let value_ptr = Box::into_raw(Box::new(value.clone()));
+                crate::handle_registry::register(
+                    value_ptr,
+                    crate::handle_registry::HandleKind::Value,
+                );
+                unsafe { *out_value = value_ptr };
                 ServoError::Ok
             },
             None => ServoError::NotFound,
@@ -1098,8 +1109,9 @@ pub unsafe extern "C" fn servo_list_get_value(
         if index >= vec.len() {
             return ServoError::NotFound;
         }
-        let new_value = Box::new(vec[index].clone());
-        unsafe { *out_value = Box::into_raw(new_value) };
+        let value_ptr = Box::into_raw(Box::new(vec[index].clone()));
+        crate::handle_registry::register(value_ptr, crate::handle_registry::HandleKind::Value);
+        unsafe { *out_value = value_ptr };
         ServoError::Ok
     })
 }

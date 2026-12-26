@@ -242,12 +242,16 @@ pub unsafe extern "C" fn servo_webview_evaluate_javascript_v2(
         let callback = move |result: Result<JSValue, servo_api::JavaScriptEvaluationError>| {
             match result {
                 Ok(value) => {
-                    let servo_value = Box::new(ServoValue::from_jsvalue(&value));
+                    let servo_value = Box::into_raw(Box::new(ServoValue::from_jsvalue(&value)));
+                    crate::handle_registry::register(
+                        servo_value,
+                        crate::handle_registry::HandleKind::Value,
+                    );
                     // SAFETY: The caller is assumed to uphold the safety
                     // requirements for `callback` and `user_data` documented
                     // above. `servo_value` is valid for the duration of the call
                     // and `error_message` is null as part of the contract.
-                    unsafe { callback(Box::into_raw(servo_value), std::ptr::null(), user_data) };
+                    unsafe { callback(servo_value, std::ptr::null(), user_data) };
                 },
                 Err(error) => {
                     let message = cstring_or_empty(format!("{error:?}"));

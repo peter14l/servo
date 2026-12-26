@@ -1295,10 +1295,12 @@ impl WebViewDelegate for ServoWebViewDelegate {
         // The `webview` raw pointer is derived from a valid `webview` handle,
         // and ownership of the boxed value passes to the callback, which is
         // documented to free it with `servo_value_free`.
+        let value_ptr = Box::into_raw(Box::new(value));
+        crate::handle_registry::register(value_ptr, crate::handle_registry::HandleKind::Value);
         unsafe {
             callback(
                 &mut webview as *mut WebView,
-                Box::into_raw(Box::new(value)),
+                value_ptr,
                 self.user_data,
             )
         };

@@ -943,7 +943,7 @@ static NODE_ADDRESS_REGISTRY: LazyLock<Mutex<HashSet<usize>>> =
 
 /// Registers a node address as having been exposed to untrusted code.
 pub(crate) fn register_node_address(address: usize) {
-    if let Ok(guard) = NODE_ADDRESS_REGISTRY.lock() {
+    if let Ok(mut guard) = NODE_ADDRESS_REGISTRY.lock() {
         guard.insert(address);
     }
 }
@@ -962,7 +962,7 @@ pub(crate) fn is_live_node_address(address: usize) -> bool {
 
 /// Unregisters a node address (called when a node is deterministically dropped).
 pub(crate) fn unregister_node_address(address: usize) {
-    if let Ok(guard) = NODE_ADDRESS_REGISTRY.lock() {
+    if let Ok(mut guard) = NODE_ADDRESS_REGISTRY.lock() {
         guard.remove(&address);
     }
 }

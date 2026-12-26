@@ -563,8 +563,8 @@ impl EventSource {
         );
     }
 
-    pub(crate) fn request(&self) -> RequestBuilder {
-        self.request.borrow().clone().unwrap()
+    pub(crate) fn request(&self) -> Option<RequestBuilder> {
+        self.request.borrow().clone()
     }
 
     pub(crate) fn url(&self) -> &ServoUrl {
@@ -715,7 +715,9 @@ impl EventSourceTimeoutCallback {
         }
 
         // Step 5.2: Let request be the EventSource object's request.
-        let mut request = event_source.request();
+        let Some(mut request) = event_source.request() else {
+            return;
+        };
 
         // Step 5.3: If the EventSource object's last event ID string is not the empty string, then:
         //  - Let lastEventIDValue be the EventSource object's last event ID string, encoded as UTF-8.

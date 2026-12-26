@@ -2696,7 +2696,7 @@ async fn http_network_fetch(
     // TODO this step isn't possible yet
     // Step 15
     if credentials_flag {
-        let partition_key = same_site_context_for_request(&request).partition_key;
+        let partition_key = same_site_context_for_request(request).partition_key;
         set_cookies_from_headers(
             &url,
             &response.headers,

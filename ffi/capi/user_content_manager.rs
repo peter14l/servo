@@ -422,7 +422,7 @@ pub unsafe extern "C" fn servo_user_content_manager_create(
         let servo = unsafe { &*servo };
 
         let ucm = UserContentManager::new(servo);
-        let mut boxed = Box::new(ServoUserContentManager {
+        let boxed = Box::new(ServoUserContentManager {
             inner: Rc::new(ucm),
             _servo: servo.clone(),
         });

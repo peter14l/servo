@@ -500,16 +500,17 @@ pub unsafe extern "C" fn servo_webview_builder_build(
             return std::ptr::null_mut();
         }
 
+        // W2.5: the builder is consumed by this call, so unregister it.
+        if !crate::handle_registry::unregister(
+            builder,
+            crate::handle_registry::HandleKind::WebViewBuilder,
+        ) {
+            return std::ptr::null_mut();
+        }
+
         // SAFETY: The caller is assumed to uphold the safety requirements
         // for `builder` documented above. We take ownership here.
-        let mut builder = unsafe { Box::from_raw(builder) };
-
-        // W2.5: the builder is consumed by this call, so unregister it.
-        let builder_addr = &*builder as *const ServoWebViewBuilder as usize;
-        crate::handle_registry::unregister(
-            builder_addr,
-            crate::handle_registry::HandleKind::WebViewBuilder,
-        );
+        let builder = unsafe { Box::from_raw(builder) };
 
         let ServoWebViewBuilder {
             servo,

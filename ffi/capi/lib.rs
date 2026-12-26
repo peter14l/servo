@@ -32,7 +32,6 @@ use std::ffi::{CStr, c_char};
 use std::rc::Rc;
 use std::sync::Once;
 
-use backtrace::Backtrace;
 use log::error;
 use options::ServoOptions;
 pub use preferences::ServoPreferences;
@@ -49,10 +48,14 @@ static PANIC_HOOK_INSTALLED: Once = Once::new();
 /// the first use, or via [`set_poison_callback_buffers`]. Intended for tests and
 /// debug builds only — it mutates memory the embedder may still hold, and must never
 /// be enabled in production.
-static POISON_CALLBACK_BUFFERS: std::sync::atomic::AtomicBool =
-    std::sync::atomic::AtomicBool::new(std::env::var_os("SERVO_POISON_CALLBACK_BUFFERS")
-        .map(|v| matches!(v.to_str(), Some("1") | Some("true") | Some("yes")))
-        .unwrap_or(false));
+static POISON_CALLBACK_BUFFERS: std::sync::LazyLock<std::sync::atomic::AtomicBool> =
+    std::sync::LazyLock::new(|| {
+        std::sync::atomic::AtomicBool::new(
+            std::env::var_os("SERVO_POISON_CALLBACK_BUFFERS")
+                .map(|v| matches!(v.to_str(), Some("1") | Some("true") | Some("yes")))
+                .unwrap_or(false),
+        )
+    });
 
 /// Enables or disables the temporary-buffer poisoning used to catch embedder
 /// contract violations (reading a callback's output buffer after the callback

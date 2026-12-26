@@ -94,8 +94,6 @@ pub unsafe extern "C" fn servo_network_manager_free(
         unsafe {
             let _ = Box::from_raw(manager);
         }
-            let _ = Box::from_raw(manager);
-        }
         ServoError::Ok
     })
 }

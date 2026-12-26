@@ -194,25 +194,25 @@ impl AllPendingLoads {
     ) -> CacheResult<'_> {
         let key = (url.clone(), origin.clone(), cors_status);
 
-        if let Some(&load_key) = self.url_to_load_key.get(&key) {
-            // Hit when the load is still live.
-            if let Some(pending_load) = self.loads.get_mut(&load_key) {
-                return CacheResult::Hit(load_key, pending_load);
+        let hit_key = self
+            .url_to_load_key
+            .get(&key)
+            .copied()
+            .filter(|load_key| self.loads.contains_key(load_key));
+
+        if let Some(load_key) = hit_key {
+            match self.loads.get_mut(&load_key) {
+                Some(pending_load) => CacheResult::Hit(load_key, pending_load),
+                None => CacheResult::Miss(None),
             }
-            // Stale mapping (load gone): re-map to a fresh load.
+        } else {
+            // No mapping yet or stale mapping: create a fresh load and map it.
             let load_key = self.keygen.next();
             self.url_to_load_key.insert(key, load_key);
             let pending_load = PendingLoad::new(url, origin, cors_status);
             let mut_load = self.loads.entry(load_key).or_insert(pending_load);
-            return CacheResult::Miss(Some((load_key, mut_load)));
+            CacheResult::Miss(Some((load_key, mut_load)))
         }
-
-        // No mapping yet: create a fresh load and map it.
-        let load_key = self.keygen.next();
-        self.url_to_load_key.insert(key, load_key);
-        let pending_load = PendingLoad::new(url, origin, cors_status);
-        let mut_load = self.loads.entry(load_key).or_insert(pending_load);
-        CacheResult::Miss(Some((load_key, mut_load)))
     }
 }
 

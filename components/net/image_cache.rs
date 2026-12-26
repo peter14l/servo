@@ -196,7 +196,7 @@ impl AllPendingLoads {
 
         if let Some(&load_key) = self.url_to_load_key.get(&key) {
             // Hit when the load is still live.
-            if let Some(pending_load) = self.loads.get_mut(load_key) {
+            if let Some(pending_load) = self.loads.get_mut(&load_key) {
                 return CacheResult::Hit(load_key, pending_load);
             }
             // Stale mapping (load gone): re-map to a fresh load.

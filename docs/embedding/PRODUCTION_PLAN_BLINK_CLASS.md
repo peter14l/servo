@@ -37,15 +37,17 @@ Servo is currently a prototype engine (README) and is **not** production ready b
 
 ### Batch 2 — FFI contract & security-signal hardening (in progress)
 **Priority:** Critical/High  
-**Changes (this batch)**
+**Changes (landed in PR #17)**
 - Make dangerous TLS cert-bypass option explicit `INSECURE / DEBUG ONLY` in C API docs and emit runtime warning when enabled.
-- Add dependency update automation for GitHub Actions (Dependabot) and mark `deny.toml` advisory ignores as burn-down backlog.
-- Keep security audit workflow scheduled/manual + PR-path triggered.
+- Gate cert-bypass enablement behind explicit env opt-in (`SERVO_ALLOW_INSECURE_CERTS=1|true|yes`); otherwise refuse and keep validation enabled.
+- Add Dependabot updates for GitHub Actions.
+- Mark `deny.toml` advisory ignores as explicit burn-down backlog.
+- Add scheduled/manual/PR-path `cargo deny` security-audit workflow (Batch 1 PR #16).
 
 **Remaining in Batch 2**
 - Audit all `ffi/capi` exports for null/size/thread/ownership/panic contracts; add table-driven tests for invalid args.
 - Add libFuzzer/oss-fuzz style harnesses for URL/request/header/cookie/JS-eval boundary inputs and capi struct parsing.
-- Gate cert-bypass behind stronger build/runtime policy where API-compatible.
+- Decide long-term API policy for cert bypass (remove from production builds vs. debug-only compile gate).
 
 **Verification**
 - C API unit/integration tests + ASAN/UBSAN fuzz smoke in CI nightly

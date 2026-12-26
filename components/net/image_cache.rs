@@ -673,11 +673,14 @@ impl ImageCacheStore {
             Some(load) => load,
             None => return,
         };
-        let url = pending_load.final_url.clone();
+        let url = match pending_load.final_url.clone() {
+            Some(url) => url,
+            None => return,
+        };
         let image_response = match load_result {
             LoadResult::LoadedRasterImage(raster_image) => {
                 assert!(raster_image.id.is_some());
-                ImageResponse::Loaded(Image::Raster(Arc::new(raster_image)), url.unwrap())
+                ImageResponse::Loaded(Image::Raster(Arc::new(raster_image)), url)
             },
             LoadResult::LoadedVectorImage(vector_image) => {
                 self.vector_images.insert(key, vector_image.clone());
@@ -693,7 +696,7 @@ impl ImageCacheStore {
                     metadata,
                     cors_status: vector_image.cors_status,
                 };
-                ImageResponse::Loaded(Image::Vector(vector_image), url.unwrap())
+                ImageResponse::Loaded(Image::Vector(vector_image), url)
             },
             LoadResult::FailedToLoadOrDecode => ImageResponse::FailedToLoadOrDecode,
         };

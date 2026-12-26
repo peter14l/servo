@@ -42,6 +42,10 @@ ignore = [
     # Temporary suppressions below: each advisory affects a version already
     # present at this revision. These are tracking items, not fixes; a
     # dependency-upgrade follow-up is required for every entry.
+    #
+    # Batch 2 (production hardening): treat this list as a burn-down backlog.
+    # Remove entries as dependency upgrades land; do not add new ignores without
+    # owner + expiry issue/runbook reference.
 
     # Unmaintained crates: tracking upstream replacement/migration; the
     # dependency is already present at this revision.

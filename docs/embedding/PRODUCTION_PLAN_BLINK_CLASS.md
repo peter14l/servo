@@ -35,12 +35,17 @@ Servo is currently a prototype engine (README) and is **not** production ready b
 
 **Risk:** Low (localized FFI defensive changes + additive workflow)
 
-### Batch 2 — FFI contract & fuzzing surface
+### Batch 2 — FFI contract & security-signal hardening (in progress)
 **Priority:** Critical/High  
-**Changes**
+**Changes (this batch)**
+- Make dangerous TLS cert-bypass option explicit `INSECURE / DEBUG ONLY` in C API docs and emit runtime warning when enabled.
+- Add dependency update automation for GitHub Actions (Dependabot) and mark `deny.toml` advisory ignores as burn-down backlog.
+- Keep security audit workflow scheduled/manual + PR-path triggered.
+
+**Remaining in Batch 2**
 - Audit all `ffi/capi` exports for null/size/thread/ownership/panic contracts; add table-driven tests for invalid args.
 - Add libFuzzer/oss-fuzz style harnesses for URL/request/header/cookie/JS-eval boundary inputs and capi struct parsing.
-- Make dangerous options (e.g. certificate-error bypass) explicit "insecure" in API/docs and gate behind debug/opt-in policy where possible.
+- Gate cert-bypass behind stronger build/runtime policy where API-compatible.
 
 **Verification**
 - C API unit/integration tests + ASAN/UBSAN fuzz smoke in CI nightly

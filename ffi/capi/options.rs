@@ -567,26 +567,24 @@ pub unsafe extern "C" fn servo_options_set_ignore_certificate_errors(
             return ServoError::InvalidArgument;
         }
 
-        let mut effective = ignore_certificate_errors;
         if ignore_certificate_errors {
             let allowed = std::env::var("SERVO_ALLOW_INSECURE_CERTS")
                 .map(|v| matches!(v.as_str(), "1" | "true" | "TRUE" | "yes" | "YES"))
                 .unwrap_or(false);
-            if allowed {
-                warn!(
-                    "servo_options_set_ignore_certificate_errors(true): TLS certificate validation is disabled;                      this is insecure and must not be used for untrusted content (allowed by SERVO_ALLOW_INSECURE_CERTS)"
-                );
-            } else {
+            if !allowed {
                 warn!(
                     "servo_options_set_ignore_certificate_errors(true) refused: SERVO_ALLOW_INSECURE_CERTS is not set;                      keeping certificate validation enabled"
                 );
-                effective = false;
+                return ServoError::InvalidArgument;
             }
+            warn!(
+                "servo_options_set_ignore_certificate_errors(true): TLS certificate validation is disabled;                  this is insecure and must not be used for untrusted content (allowed by SERVO_ALLOW_INSECURE_CERTS)"
+            );
         }
 
         // SAFETY: The caller is assumed to uphold the safety requirements
         // for `options` documented above.
-        unsafe { &mut *options }.ignore_certificate_errors = effective;
+        unsafe { &mut *options }.ignore_certificate_errors = ignore_certificate_errors;
 
         ServoError::Ok
     })

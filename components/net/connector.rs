@@ -709,3 +709,157 @@ pub fn create_http_client(tls_config: TlsConfig) -> ServoClient {
         .pool_idle_timeout(Duration::from_secs(90))
         .build(InstrumentedConnector::from(connector))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::cell::Cell;
+    use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified};
+    use rustls::SignatureScheme;
+    use rustls_pki_types::UnixTime;
+
+    struct MockVerifier {
+        result: Cell<Result<ServerCertVerified, rustls::Error>>,
+    }
+
+    impl MockVerifier {
+        fn new(result: Result<ServerCertVerified, rustls::Error>) -> Self {
+            Self { result: Cell::new(result) }
+        }
+    }
+
+    impl ServerCertVerifier for MockVerifier {
+        fn verify_server_cert(
+            &self,
+            _end_entity: &CertificateDer<'_>,
+            _intermediates: &[CertificateDer<'_>],
+            _server_name: &ServerName<'_>,
+            _ocsp_response: &[u8],
+            _now: UnixTime,
+        ) -> Result<ServerCertVerified, rustls::Error> {
+            self.result.get()
+        }
+
+        fn verify_tls12_signature(
+            &self,
+            _message: &[u8],
+            _cert: &CertificateDer<'_>,
+            _dss: &rustls::DigitallySignedStruct,
+        ) -> Result<HandshakeSignatureValid, rustls::Error> {
+            Err(rustls::Error::General("not used in tests".into()))
+        }
+
+        fn verify_tls13_signature(
+            &self,
+            _message: &[u8],
+            _cert: &CertificateDer<'_>,
+            _dss: &rustls::DigitallySignedStruct,
+        ) -> Result<HandshakeSignatureValid, rustls::Error> {
+            Err(rustls::Error::General("not used in tests".into()))
+        }
+
+        fn supported_verify_schemes(&self) -> Vec<SignatureScheme> {
+            Vec::new()
+        }
+    }
+
+    fn make_verifier(
+        ignore_certificate_errors: bool,
+        main_result: Result<ServerCertVerified, rustls::Error>,
+    ) -> CertificateVerificationOverrideVerifier {
+        CertificateVerificationOverrideVerifier {
+            main_verifier: Arc::new(MockVerifier::new(main_result)),
+            ignore_certificate_errors,
+            override_manager: CertificateErrorOverrideManager::new(),
+        }
+    }
+
+    #[test]
+    fn ignore_certificate_errors_bypasses_verification_failure() {
+        let verifier = make_verifier(true, Err(rustls::Error::InvalidCertificate));
+        let result = verifier.verify_server_cert(
+            &CertificateDer::from(vec![1u8, 2, 3]),
+            &[],
+            &ServerName::try_from("example.com").unwrap(),
+            &[],
+            UnixTime::from_secs(0),
+        );
+        assert!(result.is_ok(), "certificate errors should be ignored when flag is set");
+    }
+
+    #[test]
+    fn ignore_certificate_errors_false_denies_verification_failure() {
+        let verifier = make_verifier(false, Err(rustls::Error::InvalidCertificate));
+        let result = verifier.verify_server_cert(
+            &CertificateDer::from(vec![1u8, 2, 3]),
+            &[],
+            &ServerName::try_from("example.com").unwrap(),
+            &[],
+            UnixTime::from_secs(0),
+        );
+        assert!(result.is_err(), "certificate errors should not be ignored when flag is unset");
+    }
+
+    #[test]
+    fn verification_success_passthrough() {
+        let verifier = make_verifier(false, Ok(ServerCertVerified::assertion()));
+        let result = verifier.verify_server_cert(
+            &CertificateDer::from(vec![1u8, 2, 3]),
+            &[],
+            &ServerName::try_from("example.com").unwrap(),
+            &[],
+            UnixTime::from_secs(0),
+        );
+        assert!(result.is_ok(), "valid certificates should pass through");
+    }
+
+    #[test]
+    fn override_manager_add_override_stores_certificate() {
+        let manager = CertificateErrorOverrideManager::new();
+        let cert = CertificateDer::from(vec![9u8, 8, 7]);
+        manager.add_override(&cert);
+        assert_eq!(
+            manager.0.lock().overrides.len(),
+            1,
+            "added override should be stored"
+        );
+    }
+
+    #[test]
+    fn override_bypasses_verification_failure_when_flag_unset() {
+        let manager = CertificateErrorOverrideManager::new();
+        let cert = CertificateDer::from(vec![9u8, 8, 7]);
+        manager.add_override(&cert);
+        let verifier = CertificateVerificationOverrideVerifier {
+            main_verifier: Arc::new(MockVerifier::new(Err(rustls::Error::InvalidCertificate))),
+            ignore_certificate_errors: false,
+            override_manager: manager,
+        };
+        let result = verifier.verify_server_cert(
+            &cert,
+            &[],
+            &ServerName::try_from("example.com").unwrap(),
+            &[],
+            UnixTime::from_secs(0),
+        );
+        assert!(result.is_ok(), "overridden certificates should be accepted");
+    }
+
+    #[test]
+    fn non_overridden_cert_denied_when_flag_unset() {
+        let manager = CertificateErrorOverrideManager::new();
+        let verifier = CertificateVerificationOverrideVerifier {
+            main_verifier: Arc::new(MockVerifier::new(Err(rustls::Error::InvalidCertificate))),
+            ignore_certificate_errors: false,
+            override_manager: manager,
+        };
+        let result = verifier.verify_server_cert(
+            &CertificateDer::from(vec![1u8, 2, 3]),
+            &[],
+            &ServerName::try_from("example.com").unwrap(),
+            &[],
+            UnixTime::from_secs(0),
+        );
+        assert!(result.is_err(), "non-overridden certificates should be denied");
+    }
+}

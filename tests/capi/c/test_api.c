@@ -2150,7 +2150,7 @@ int test_options_handle_validation(void)
 }
 
 /* A boolean option setter: takes a live `ServoOptions` handle and a bool. */
-typedef ServoError (*bool_option_setter)(*mut ServoOptions, bool);
+typedef ServoError (*bool_option_setter)(ServoOptions*, bool);
 
 /* Table-driven invalid-argument checks for the boolean `ServoOptions` setters.
  * Every entry must reject a NULL handle (`NullArgument`) and a never-created /

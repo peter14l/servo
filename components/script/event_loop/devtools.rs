@@ -182,14 +182,14 @@ pub(crate) fn handle_get_event_listener_info(
     reply: GenericSender<Vec<EventListenerInfo>>,
 ) {
     let Some(node) = state.find_node_by_unique_id(pipeline, node_id) else {
-        reply.send(vec![]).unwrap();
+        let _ = reply.send(vec![]);
         return;
     };
 
     let event_listeners = node
         .upcast::<EventTarget>()
         .summarize_event_listeners_for_devtools();
-    reply.send(event_listeners).unwrap();
+    let _ = reply.send(event_listeners);
 }
 
 pub(crate) fn handle_get_root_node(
@@ -209,7 +209,7 @@ pub(crate) fn handle_get_root_node(
                 .register_node(node)
         })
         .map(|document| document.upcast::<Node>().summarize(cx));
-    reply.send(info).unwrap();
+    let _ = reply.send(info);
 }
 
 pub(crate) fn handle_get_document_element(
@@ -229,7 +229,7 @@ pub(crate) fn handle_get_document_element(
                 .register_node(element.upcast())
         })
         .map(|element| element.upcast::<Node>().summarize(cx));
-    reply.send(info).unwrap();
+    let _ = reply.send(info);
 }
 
 pub(crate) fn handle_get_stylesheets(
@@ -254,7 +254,7 @@ pub(crate) fn handle_get_stylesheets(
             }
         }
     }
-    reply.send(stylesheets).unwrap();
+    let _ = reply.send(stylesheets);
 }
 
 pub(crate) fn handle_get_stylesheet_text(
@@ -290,7 +290,7 @@ pub(crate) fn handle_get_stylesheet_text(
         }
         Some(css_text)
     })();
-    reply.send(text).unwrap();
+    let _ = reply.send(text);
 }
 
 pub(crate) fn handle_get_children(

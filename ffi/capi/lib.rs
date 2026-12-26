@@ -30,11 +30,45 @@ extern crate servo as servo_api;
 
 use std::ffi::{CStr, c_char};
 use std::rc::Rc;
+use std::sync::Once;
 
+use backtrace::Backtrace;
+use log::error;
 use options::ServoOptions;
 pub use preferences::ServoPreferences;
 use servo_api::protocol_handler::ProtocolRegistry;
 use servo_delegate::{ServoDelegate, make_servo_delegate};
+
+static PANIC_HOOK_INSTALLED: Once = Once::new();
+
+/// Installs a panic hook at the FFI boundary that captures crash telemetry
+/// (panic message + backtrace) and logs it via the `log` crate.
+///
+/// Embedders should call this early in their initialization, before making
+/// any FFI calls. The hook chains to any previously installed hook.
+pub fn install_panic_hook() {
+    PANIC_HOOK_INSTALLED.call_once(|| {
+        let previous = std::panic::take_hook();
+        std::panic::set_hook(Box::new(move |info| {
+            let location = info.location().map(|l| format!("{}:{}:{}", l.file(), l.line(), l.column()));
+            let payload = if let Some(s) = info.payload().downcast_ref::<&str>() {
+                s.to_string()
+            } else if let Some(s) = info.payload().downcast_ref::<String>() {
+                s.clone()
+            } else {
+                "<unknown panic payload>".to_string()
+            };
+            error!(
+                target: "servo_capi::panic",
+                "FFI boundary panic: payload={:?} location={:?} backtrace={:?}",
+                payload,
+                location,
+                backtrace::Backtrace::new(),
+            );
+            previous(info);
+        }));
+    });
+}
 
 /// Writes `value` into a caller-provided NUL-terminated UTF-8 buffer using the
 /// buffer-query pattern shared by the C API's string getters.

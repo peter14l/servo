@@ -30,6 +30,7 @@ http = { workspace = true }
 keyboard-types = { workspace = true }
 libc = { workspace = true }
 log = { workspace = true }
+backtrace = { workspace = true }
 parking_lot = { workspace = true }
 raw-window-handle = { workspace = true }
 serde_json = { workspace = true }

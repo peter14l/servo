@@ -568,7 +568,7 @@ impl HTMLElementMethods<crate::DomTypeHolder> for HTMLElement {
                 ScrollContainerResponse::Viewport(_) => self.owner_document().GetScrollingElement(),
                 ScrollContainerResponse::Element(parent_node_address, _) => {
                     unsafe { from_untrusted_node_address(parent_node_address) }
-                        .and_then(|node| DomRoot::downcast(node))
+                        .and_then(DomRoot::downcast)
                 },
             })
     }

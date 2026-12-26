@@ -3229,7 +3229,7 @@ impl Window {
         let element = response.node_address.and_then(|parent_node_address| unsafe {
             from_untrusted_node_address(parent_node_address)
         })
-        .and_then(|node| DomRoot::downcast(node));
+        .and_then(DomRoot::downcast);
         (element, response.rect)
     }
 
@@ -3802,7 +3802,7 @@ impl Window {
         let element = candidate.node.and_then(|node| unsafe {
             from_untrusted_node_address(UntrustedNodeAddress(node.id() as *const c_void))
         })
-        .and_then(|node| DomRoot::downcast::<Element>(node));
+        .and_then(DomRoot::downcast::<Element>);
         document.store_lcp_candidate(candidate, element.as_deref());
     }
 
@@ -3822,7 +3822,7 @@ impl Window {
         // `process_lcp_candidate_post_reflow` above.
         let resolve = |node: OpaqueNode| unsafe {
             from_untrusted_node_address(UntrustedNodeAddress(node.id() as *const c_void))
-                .and_then(|node| DomRoot::downcast::<Element>(node))
+                .and_then(DomRoot::downcast::<Element>)
         };
 
         for record in records {

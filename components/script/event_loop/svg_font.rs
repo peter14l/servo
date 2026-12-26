@@ -79,7 +79,10 @@ impl SvgFontResolver {
             )));
 
             if let Some(id) = ids.get(data_and_index.index as usize).copied() {
-                self.font_id_cache.lock().unwrap().insert(font.clone(), id);
+                self.font_id_cache
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .insert(font.clone(), id);
                 return Some(id);
             }
         }
@@ -158,7 +161,10 @@ fn fontfamily_to_singlefontfamily(family: &FontFamily) -> SingleFontFamily {
 impl FontResolver for SvgFontResolver {
     fn resolve(&self, font: &Font, database: &mut Arc<fontdb::Database>) -> Option<fontdb::ID> {
         {
-            let id_cache = self.font_id_cache.lock().unwrap();
+            let id_cache = self
+                .font_id_cache
+                .lock()
+                .unwrap_or_else(|e| e.into_inner());
             if let Some(font_id) = id_cache.get(font) {
                 return Some(*font_id);
             }
@@ -173,7 +179,10 @@ impl FontResolver for SvgFontResolver {
         database: &mut Arc<fontdb::Database>,
     ) -> Option<fontdb::ID> {
         {
-            let id_cache = self.fallback_id_cache.lock().unwrap();
+            let id_cache = self
+                .fallback_id_cache
+                .lock()
+                .unwrap_or_else(|e| e.into_inner());
             if let Some(font_id) = id_cache
                 .get(&character)
                 .and_then(|font_ids| font_ids.iter().find(|font_id| !excluded.contains(font_id)))
@@ -226,7 +235,7 @@ impl FontResolver for SvgFontResolver {
 
                 self.fallback_id_cache
                     .lock()
-                    .unwrap()
+                    .unwrap_or_else(|e| e.into_inner())
                     .entry(character)
                     .or_default()
                     .push(*id);

@@ -17,7 +17,7 @@ use app_units::Au;
 use bitflags::bitflags;
 use devtools_traits::NodeInfo;
 use dom_struct::dom_struct;
-use embedder_traits::{MouseButton, UntrustedNodeAddress};
+use embedder_traits::{MouseButton, UntrustedNodeAddress, is_live_node_address, register_node_address};
 use euclid::default::Size2D;
 use euclid::{Point2D, Rect};
 use html5ever::serialize::HtmlSerializer;
@@ -1130,7 +1130,11 @@ impl Node {
     }
 
     pub(crate) fn to_trusted_node_address(&self) -> TrustedNodeAddress {
-        TrustedNodeAddress(self as *const Node as *const libc::c_void)
+        let address = self as *const Node as *const libc::c_void;
+        // Register the JSObject pointer (what `from_untrusted_node_address` receives)
+        // so forged or never-exposed JSObject addresses are rejected.
+        register_node_address(self.reflector().get_jsobject().get() as usize);
+        TrustedNodeAddress(address)
     }
 
     /// Return the node that establishes a containing block for this node.
@@ -2285,12 +2289,12 @@ where
 }
 
 /// If the given untrusted node address represents a valid DOM node in the given runtime,
-/// returns it.
-#[expect(unsafe_code)]
-pub(crate) unsafe fn from_untrusted_node_address(candidate: UntrustedNodeAddress) -> DomRoot<Node> {
-    let node = unsafe { Node::from_untrusted_node_address(candidate) };
-    DomRoot::from_ref(node)
-}
+    /// returns it.
+    #[expect(unsafe_code)]
+    pub(crate) unsafe fn from_untrusted_node_address(candidate: UntrustedNodeAddress) -> Option<DomRoot<Node>> {
+        let node = unsafe { Node::from_untrusted_node_address(candidate) };
+        node.map(DomRoot::from_ref)
+    }
 
 /// Specifies whether children must be recursively cloned or not.
 #[derive(Clone, Copy, MallocSizeOf, PartialEq)]
@@ -3411,20 +3415,33 @@ impl Node {
     ///
     /// # Safety
     ///
-    /// Callers should ensure they pass an UntrustedNodeAddress that points to a valid [`JSObject`]
-    /// in memory that represents a [`Node`].
+    /// Callers should ensure they pass an `UntrustedNodeAddress` that points to a valid
+    /// [`JSObject`] in memory that represents a [`Node`].
     #[expect(unsafe_code)]
     pub(crate) unsafe fn from_untrusted_node_address(
         candidate: UntrustedNodeAddress,
-    ) -> &'static Self {
+    ) -> Option<&'static Self> {
         // https://github.com/servo/servo/issues/6383
         let candidate = candidate.0 as usize;
-        let object = candidate as *mut JSObject;
-        if object.is_null() {
-            panic!("Attempted to create a `Node` from an invalid pointer!")
+        if candidate == 0 {
+            return None;
         }
 
-        unsafe { &*(conversions::private_from_object(object) as *const Self) }
+        // Reject addresses that were never registered via `to_trusted_node_address`.
+        // This prevents forged or stale JSObject pointers from being used as
+        // type-confused `Node` references.
+        if !is_live_node_address(candidate) {
+            log::warn!("Rejected unverified untrusted node address: 0x{candidate:x}");
+            return None;
+        }
+
+        let object = candidate as *mut JSObject;
+        let node = unsafe { conversions::private_from_object(object) };
+        if node.is_null() {
+            return None;
+        }
+
+        Some(unsafe { &*(node as *const Self) })
     }
 
     pub(crate) fn html_serialize(

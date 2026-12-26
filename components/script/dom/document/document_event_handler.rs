@@ -2167,8 +2167,10 @@ impl DocumentEventHandler {
             // pseudo element we follow Gecko or Chromium's behavior to ensure that the event reaches the originating
             // node.
             let node_id = node_id_from_scroll_id(scrolled_node.0 as usize);
-            let node = unsafe {
+            let Some(node) = unsafe {
                 node::from_untrusted_node_address(UntrustedNodeAddress::from_id(node_id))
+            } else {
+                return;
             };
             let Some(element) = node
                 .inclusive_ancestors(ShadowIncluding::Yes)

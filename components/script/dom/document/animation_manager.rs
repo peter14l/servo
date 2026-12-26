@@ -775,10 +775,8 @@ fn root_node(
     opaque_node: OpaqueNode,
 ) {
     #[expect(unsafe_code)]
-    rooted_nodes.entry(NoTrace(opaque_node)).or_insert_with(|| {
-        // SAFETY: This should be safe as this method is run directly after layout,
-        // which should not remove any nodes.
-        let address = UntrustedNodeAddress(opaque_node.0 as *const c_void);
-        unsafe { Dom::from_ref(&*from_untrusted_node_address(address)) }
-    });
+    let address = UntrustedNodeAddress(opaque_node.0 as *const c_void);
+    if let Some(node) = unsafe { from_untrusted_node_address(address) } {
+        rooted_nodes.insert(NoTrace(opaque_node), Dom::from_ref(&*node));
+    }
 }

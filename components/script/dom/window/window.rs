@@ -3034,7 +3034,7 @@ impl Window {
         self.layout
             .borrow()
             .query_containing_block(node.to_trusted_node_address())
-            .map(|address| unsafe { from_untrusted_node_address(address) })
+            .and_then(|address| unsafe { from_untrusted_node_address(address) })
     }
 
     /// Query whether a node is part of another node's containing block chain.
@@ -3226,10 +3226,10 @@ impl Window {
             .layout
             .borrow()
             .query_offset_parent(node.to_trusted_node_address());
-        let element = response.node_address.and_then(|parent_node_address| {
-            let node = unsafe { from_untrusted_node_address(parent_node_address) };
-            DomRoot::downcast(node)
-        });
+        let element = response.node_address.and_then(|parent_node_address| unsafe {
+            from_untrusted_node_address(parent_node_address)
+        })
+        .and_then(|node| DomRoot::downcast(node));
         (element, response.rect)
     }
 
@@ -3259,7 +3259,7 @@ impl Window {
                     ScrollContainerResponse::Element(parent_node_address, overflow) => {
                         let node = unsafe { from_untrusted_node_address(parent_node_address) };
                         (
-                            ScrollingBoxSource::Element(DomRoot::downcast(node)?),
+                            ScrollingBoxSource::Element(DomRoot::downcast(node?)),
                             overflow,
                         )
                     },
@@ -3279,7 +3279,7 @@ impl Window {
             .layout
             .borrow()
             .query_text_index(node.to_trusted_node_address(), point_in_viewport)?;
-        let node = unsafe { from_untrusted_node_address(result.0.into()) };
+        let node = unsafe { from_untrusted_node_address(result.0.into()) }?;
         Some((node, result.1))
     }
 
@@ -3331,9 +3331,9 @@ impl Window {
 
         // SAFETY: This is safe because `Window::query_elements_from_point` has ensured that
         // layout has run and any OpaqueNodes that no longer refer to real nodes are gone.
-        let from_opaque_node = |node: OpaqueNode| {
-            let address = UntrustedNodeAddress(node.0 as *const c_void);
-            unsafe { from_untrusted_node_address(address) }
+        let from_opaque_node = |node: OpaqueNode| unsafe {
+            from_untrusted_node_address(UntrustedNodeAddress(node.0 as *const c_void))
+                .expect("Hit test produced an unregistered node address")
         };
         Some(HitTestResult {
             node: from_opaque_node(item.node),
@@ -3799,11 +3799,10 @@ impl Window {
     /// Resolve the LCP candidate OpaqueNode to a DOM Element and store it on the document.
     #[expect(unsafe_code)]
     fn process_lcp_candidate_post_reflow(&self, candidate: LCPCandidate, document: &Document) {
-        let element = candidate.node.and_then(|node| {
-            let node_address = UntrustedNodeAddress(node.id() as *const c_void);
-            let node = unsafe { from_untrusted_node_address(node_address) };
-            DomRoot::downcast::<Element>(node)
-        });
+        let element = candidate.node.and_then(|node| unsafe {
+            from_untrusted_node_address(UntrustedNodeAddress(node.id() as *const c_void))
+        })
+        .and_then(|node| DomRoot::downcast::<Element>(node));
         document.store_lcp_candidate(candidate, element.as_deref());
     }
 
@@ -3822,8 +3821,8 @@ impl Window {
         // reflow, so they are still live. Same reasoning as
         // `process_lcp_candidate_post_reflow` above.
         let resolve = |node: OpaqueNode| unsafe {
-            let node_address = UntrustedNodeAddress(node.id() as *const c_void);
-            DomRoot::downcast::<Element>(from_untrusted_node_address(node_address))
+            from_untrusted_node_address(UntrustedNodeAddress(node.id() as *const c_void))
+                .and_then(|node| DomRoot::downcast::<Element>(node))
         };
 
         for record in records {
@@ -3860,7 +3859,9 @@ impl Window {
         let image_cache = self.image_cache();
         for image in pending_images {
             let id = image.id;
-            let node = unsafe { from_untrusted_node_address(image.node) };
+            let Some(node) = unsafe { from_untrusted_node_address(image.node) } else {
+                continue;
+            };
 
             if let PendingImageState::Unrequested(ref url) = image.state {
                 fetch_image_for_layout(
@@ -3895,7 +3896,9 @@ impl Window {
         }
 
         for image in pending_rasterization_images {
-            let node = unsafe { from_untrusted_node_address(image.node) };
+            let Some(node) = unsafe { from_untrusted_node_address(image.node) } else {
+                continue;
+            };
 
             let mut images = self.pending_images_for_rasterization.borrow_mut();
             if !images.contains_key(&(image.id, image.size)) {
@@ -3917,7 +3920,9 @@ impl Window {
         }
 
         for node in pending_svg_element_for_serialization.into_iter() {
-            let node = unsafe { from_untrusted_node_address(node) };
+            let Some(node) = unsafe { from_untrusted_node_address(node) } else {
+                continue;
+            };
             let svg = node.downcast::<SVGSVGElement>().unwrap();
             svg.serialize_and_cache_subtree(cx);
             node.dirty(cx.no_gc(), NodeDamage::Other);
@@ -3932,7 +3937,9 @@ impl Window {
     ) {
         for action_request in actions {
             let target_opaque = action_request.target;
-            let target = unsafe { from_untrusted_node_address(target_opaque.into()) };
+            let Some(target) = unsafe { from_untrusted_node_address(target_opaque.into()) } else {
+                continue;
+            };
             if action_request.action == Action::Click {
                 target.fire_synthetic_pointer_event_not_trusted(cx, atom!("click"));
             }

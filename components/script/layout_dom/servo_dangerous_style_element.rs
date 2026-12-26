@@ -482,7 +482,9 @@ impl<'dom> style::dom::TElement for ServoDangerousStyleElement<'dom> {
         let host = unsafe {
             let ptr = opaque_host.to_ptr().as_ptr() as *const JSObject;
             let untrusted_address = UntrustedNodeAddress::from_id(ptr as usize);
-            let node = Node::from_untrusted_node_address(untrusted_address);
+            let Some(node) = Node::from_untrusted_node_address(untrusted_address) else {
+                return None;
+            };
             let trusted_address = node.to_trusted_node_address();
             let servo_layout_node = ServoLayoutNode::new(&trusted_address);
             let Some(host) = servo_layout_node.as_element() else {

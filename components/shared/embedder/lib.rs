@@ -14,12 +14,12 @@ pub mod resources;
 pub mod user_contents;
 pub mod webdriver;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::ffi::c_void;
 use std::fmt::{Debug, Display, Error, Formatter};
 use std::hash::Hash;
 use std::ops::Range;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use accesskit::TreeUpdate;
 use content_security_policy::Destination;
@@ -926,6 +926,33 @@ impl UntrustedNodeAddress {
     pub fn from_id(id: usize) -> UntrustedNodeAddress {
         UntrustedNodeAddress(id as *const c_void)
     }
+}
+
+/// Global registry of live DOM node addresses.
+///
+/// Addresses are registered when a `Node` is exposed via
+/// [`Node::to_trusted_node_address`] and checked before any
+/// [`UntrustedNodeAddress`] is cast back to a `&Node`. This prevents
+/// forged or never-exposed addresses from being used as type-confused
+/// pointers. Note that GC-collected nodes cannot be unregistered
+/// (SpiderMonkey manages the heap), so this is a "once-live" check
+/// rather than a strict liveness check — it catches the most dangerous
+/// forged-pointer cases.
+static NODE_ADDRESS_REGISTRY: Mutex<HashSet<usize>> = Mutex::new(HashSet::new());
+
+/// Registers a node address as having been exposed to untrusted code.
+pub(crate) fn register_node_address(address: usize) {
+    let _ = NODE_ADDRESS_REGISTRY.lock().insert(address);
+}
+
+/// Returns `true` if `address` has been registered as a live node.
+pub(crate) fn is_live_node_address(address: usize) -> bool {
+    NODE_ADDRESS_REGISTRY.lock().contains(&address)
+}
+
+/// Unregisters a node address (called when a node is deterministically dropped).
+pub(crate) fn unregister_node_address(address: usize) {
+    let _ = NODE_ADDRESS_REGISTRY.lock().remove(&address);
 }
 
 /// The result of a hit test in `Paint`.

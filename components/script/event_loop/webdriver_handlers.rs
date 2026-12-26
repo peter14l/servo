@@ -1604,7 +1604,7 @@ pub(crate) fn handle_delete_cookie(
         },
     };
     let url = document.url();
-    document
+    let _ = document
         .window()
         .as_global_scope()
         .resource_threads()

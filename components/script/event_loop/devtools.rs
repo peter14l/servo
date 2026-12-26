@@ -390,7 +390,7 @@ pub(crate) fn handle_get_attribute_style(
         })
         .collect();
 
-    reply.send(Some(msg));
+    let _ = reply.send(Some(msg));
 }
 
 fn build_rule_map(
@@ -508,7 +508,7 @@ pub(crate) fn handle_get_selectors(
         Some(rules)
     })();
 
-    reply.send(msg);
+    let _ = reply.send(msg);
 }
 
 #[cfg_attr(crown, expect(crown::unrooted_must_root))]
@@ -549,7 +549,7 @@ pub(crate) fn handle_get_stylesheet_style(
         )
     })();
 
-    reply.send(msg);
+    let _ = reply.send(msg);
 }
 
 pub(crate) fn handle_get_computed_style(
@@ -584,7 +584,7 @@ pub(crate) fn handle_get_computed_style(
         })
         .collect();
 
-    reply.send(Some(msg));
+    let _ = reply.send(Some(msg));
 }
 
 pub(crate) fn handle_get_layout(
@@ -634,7 +634,7 @@ pub(crate) fn handle_get_layout(
     };
 
     let auto_margins = element.determine_auto_margins();
-    reply.send(Some((computed_layout, auto_margins)));
+    let _ = reply.send(Some((computed_layout, auto_margins)));
 }
 
 pub(crate) fn handle_get_xpath(
@@ -693,7 +693,7 @@ pub(crate) fn handle_get_xpath(
         .collect::<Vec<_>>()
         .join("");
 
-    reply.send(selector);
+    let _ = reply.send(selector);
 }
 
 pub(crate) fn handle_get_inner_or_outer_html(
@@ -733,7 +733,7 @@ pub(crate) fn handle_get_inner_or_outer_html(
         Some(String::new())
     });
 
-    reply.send(selector);
+    let _ = reply.send(selector);
 }
 
 pub(crate) fn handle_modify_attribute(

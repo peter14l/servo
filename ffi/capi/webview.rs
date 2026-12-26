@@ -481,12 +481,13 @@ pub unsafe extern "C" fn servo_webview_builder_build(
         // request (from a `CreateNewWebViewRequest`).
         let mut webview_builder = match create_new_request {
             Some(request) => request.builder(rendering_context),
-            None => WebViewBuilder::new(
-                servo
-                    .as_ref()
-                    .expect("A builder without a create request must have a Servo"),
-                rendering_context,
-            ),
+            None => {
+                let Some(servo) = servo.as_ref() else {
+                    log::error!("servo_webview_builder_build: missing Servo handle");
+                    return std::ptr::null_mut();
+                };
+                WebViewBuilder::new(servo, rendering_context)
+            },
         };
 
         if let Some(url) = url {

@@ -1490,11 +1490,14 @@ impl WebViewDelegate for ServoWebViewDelegate {
                         SelectElementOptionOrOptgroup::Option(option) => {
                             label_cstrings
                                 .push(CString::new(option.label.as_str()).unwrap_or_default());
+                            let label_ptr = label_cstrings
+                                .last()
+                                .map_or(std::ptr::null(), |value| value.as_ptr());
                             c_options.push(ServoSelectElementOptionOrOptgroup {
                                 tag: 0,
                                 option: ServoSelectElementOption {
                                     id: option.id,
-                                    label: label_cstrings.last().unwrap().as_ptr(),
+                                    label: label_ptr,
                                     is_disabled: option.is_disabled,
                                 },
                                 optgroup_label: std::ptr::null(),
@@ -1504,15 +1507,20 @@ impl WebViewDelegate for ServoWebViewDelegate {
                         },
                         SelectElementOptionOrOptgroup::Optgroup { label, options } => {
                             label_cstrings.push(CString::new(label.as_str()).unwrap_or_default());
-                            let optgroup_label = label_cstrings.last().unwrap().as_ptr();
+                            let optgroup_label = label_cstrings
+                                .last()
+                                .map_or(std::ptr::null(), |value| value.as_ptr());
 
                             let mut group = Vec::with_capacity(options.len());
                             for option in options {
                                 label_cstrings
                                     .push(CString::new(option.label.as_str()).unwrap_or_default());
+                                let label_ptr = label_cstrings
+                                    .last()
+                                    .map_or(std::ptr::null(), |value| value.as_ptr());
                                 group.push(ServoSelectElementOption {
                                     id: option.id,
-                                    label: label_cstrings.last().unwrap().as_ptr(),
+                                    label: label_ptr,
                                     is_disabled: option.is_disabled,
                                 });
                             }

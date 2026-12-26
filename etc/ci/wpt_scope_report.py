@@ -26,6 +26,7 @@ import json
 import sys
 from collections import Counter
 from pathlib import Path
+from typing import Any, Dict
 
 
 class IncludeNode:
@@ -291,8 +292,8 @@ def to_markdown(per_chunk: dict, summary: dict, meta_dir: Path | None) -> str:
     return "\n".join(lines)
 
 
-def _jsonable_entry(entry: dict) -> dict:
-    payload = {}
+def _jsonable_entry(entry: Dict[str, Any]) -> Dict[str, Any]:
+    payload: Dict[str, Any] = {}
     for key, value in entry.items():
         if isinstance(value, Counter):
             payload[key] = dict(value)

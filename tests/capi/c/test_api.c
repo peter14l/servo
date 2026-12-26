@@ -175,7 +175,10 @@ int test_options_setters(void)
     servo_options_set_background_hang_monitor(options, false);
     servo_options_set_sandbox(options, true);
     servo_options_set_temporary_storage(options, false);
-    servo_options_set_ignore_certificate_errors(options, true);
+    if (servo_options_set_ignore_certificate_errors(options, true) != SERVO_ERROR_OK) {
+        servo_options_free(options);
+        return 1;
+    }
     servo_options_set_unminify_js(options, false);
     servo_options_set_unminify_css(options, true);
     if (servo_options_set_origin_isolation(NULL, true) != SERVO_ERROR_NULL_ARGUMENT) {

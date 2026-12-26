@@ -1239,8 +1239,8 @@ impl StreamConsumer {
         maybe_source_map_url: Option<String>,
     ) {
         unsafe {
-            let maybe_url = maybe_url.map(|url| CString::new(url).unwrap());
-            let maybe_source_map_url = maybe_source_map_url.map(|url| CString::new(url).unwrap());
+            let maybe_url = maybe_url.and_then(|url| CString::new(url).ok());
+            let maybe_source_map_url = maybe_source_map_url.and_then(|url| CString::new(url).ok());
 
             let maybe_url_param = match maybe_url.as_ref() {
                 Some(url) => url.as_ptr(),

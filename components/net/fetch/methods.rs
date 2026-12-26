@@ -581,7 +581,7 @@ pub async fn main_fetch(
                 context
                     .preloaded_resources
                     .lock()
-                    .unwrap()
+                    .unwrap_or_else(|e| e.into_inner())
                     .remove(&preload_id);
                 response
             }
@@ -1038,7 +1038,10 @@ fn handle_allowcert_request(request: &mut Request, context: &FetchContext) -> io
 
     let stream = body.clone_stream();
     let mut stream = stream.lock();
-    let (body_chan, body_port) = ipc::channel().unwrap();
+    let (body_chan, body_port) = ipc::channel().map_err(|e| {
+        log::error!("Failed to create IPC channel: {e}");
+        std::io::Error::other("Failed to create IPC channel")
+    })?;
     let Some(chunk_requester) = stream.as_mut() else {
         log::error!(
             "Could not connect to the request body stream because it has already been closed."

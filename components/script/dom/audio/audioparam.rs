@@ -100,9 +100,9 @@ impl AudioParam {
         if let Some(node_id) = self.node {
             self.context
                 .audio_context_impl()
-                .lock()
-                .unwrap()
-                .message_node(node_id, message);
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .message_node(node_id, message);
         }
     }
 
@@ -153,7 +153,7 @@ impl AudioParamMethods<crate::DomTypeHolder> for AudioParam {
         }
         let (tx, rx) = mpsc::channel();
         self.message_node(AudioNodeMessage::GetParamValue(self.param, tx));
-        Finite::wrap(rx.recv().unwrap())
+        Finite::wrap(rx.recv().unwrap_or(self.default_value))
     }
 
     /// <https://webaudio.github.io/web-audio-api/#dom-audioparam-value>

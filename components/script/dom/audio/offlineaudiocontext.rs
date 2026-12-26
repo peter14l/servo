@@ -152,11 +152,11 @@ impl OfflineAudioContextMethods<crate::DomTypeHolder> for OfflineAudioContext {
         self.context
             .audio_context_impl()
             .lock()
-            .unwrap()
+            .unwrap_or_else(|e| e.into_inner())
             .set_eos_callback(Box::new(move |buffer| {
                 processed_audio_
                     .lock()
-                    .unwrap()
+                    .unwrap_or_else(|e| e.into_inner())
                     .extend_from_slice((*buffer).as_ref());
                 let _ = sender.lock().unwrap_or_else(|e| e.into_inner()).send(());
             }));
@@ -190,14 +190,17 @@ impl OfflineAudioContextMethods<crate::DomTypeHolder> for OfflineAudioContext {
                         *this.context.SampleRate(),
                         Some(processed_audio.as_slice()),
                     );
-                    let promise = {
-                        (*this
+                    let promise = match (*this
                             .pending_rendering_promise
                             .safe_borrow_mut(cx.no_gc()))
                             .take()
-                            .unwrap()
-                            .root(cx)
-                    };
+                        {
+                            Some(promise) => promise.root(cx),
+                            None => {
+                                warn!("Pending rendering promise already taken");
+                                return;
+                            }
+                        };
                     promise.resolve_native(cx, &buffer);
                     let global = &this.global();
                     let window = global.as_window();
@@ -209,13 +212,20 @@ impl OfflineAudioContextMethods<crate::DomTypeHolder> for OfflineAudioContext {
                     event.upcast::<Event>().fire(cx, this.upcast());
                 }));
             })
-            .unwrap();
+            .unwrap_or_else(|e| {
+                warn!("Failed to spawn offline audio thread: {e:?}");
+                promise.reject_error(
+                    cx,
+                    Error::Type(c"Could not start offline rendering".to_owned()),
+                );
+                return;
+            });
 
         if self
             .context
             .audio_context_impl()
             .lock()
-            .unwrap()
+            .unwrap_or_else(|e| e.into_inner())
             .resume()
             .is_none()
         {

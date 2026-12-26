@@ -582,7 +582,7 @@ impl BaseAudioContextMethods<crate::DomTypeHolder> for BaseAudioContext {
                 .ready(move |channel_count| {
                     decoded_audio
                         .lock()
-                        .unwrap()
+                        .unwrap_or_else(|e| e.into_inner())
                         .resize(channel_count as usize, Vec::new());
                 })
                 .progress(move |buffer, channel_pos_mask| {
@@ -653,7 +653,7 @@ impl BaseAudioContextMethods<crate::DomTypeHolder> for BaseAudioContext {
                 .build();
             self.audio_context_impl
                 .lock()
-                .unwrap()
+                .unwrap_or_else(|e| e.into_inner())
                 .decode_audio_data(audio_data, callbacks);
         } else {
             // Step 4.

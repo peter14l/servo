@@ -112,17 +112,21 @@ impl AnalyserNode {
             .as_global_scope()
             .task_manager()
             .dom_manipulation_task_source()
-            .to_sendable();
+                .to_sendable();
         let this = Trusted::new(&*object);
 
         let callback = GenericCallback::new(move |block| {
             let this = this.clone();
             task_source.queue(task!(append_analysis_block: move || {
-                let this = this.root();
-                this.push_block(block.unwrap())
+                if let Some(block) = block {
+                    this.push_block(block)
+                }
             }));
         })
-        .unwrap();
+        .unwrap_or_else(|e| {
+            log::warn!("Failed to create AnalyserNode callback: {e:?}");
+            return Err(Error::Operation(c"Failed to create AnalyserNode callback".to_owned()).into());
+        });
         if callback_oncelock.set(callback).is_err() {
             log::error!("AnalyzerNode callback is already set. Not setting it again");
         }

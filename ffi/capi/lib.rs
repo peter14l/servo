@@ -80,7 +80,7 @@ pub fn poison_callback_buffer(ptr: *const c_char, len: usize) {
     }
     // SAFETY: the caller guarantees `ptr` points to `len` readable/writable bytes
     // owned by the engine and not pinned by the embedder after this call.
-    unsafe { std::ptr::write_bytes(ptr.cast::<u8>(), 0xDD, len) };
+    unsafe { std::ptr::write_bytes(ptr.cast_mut().cast::<u8>(), 0xDD, len) };
 }
 
 /// Installs a panic hook at the FFI boundary that captures crash telemetry
@@ -1080,13 +1080,15 @@ pub unsafe extern "C" fn servo_builder_build(builder: *mut ServoBuilder) -> *mut
         }
         let mut rust_builder = servo_api::ServoBuilder::default();
 
+        // W2.5: the builder is consumed by this call, so unregister it.
+        if !crate::handle_registry::unregister(builder, crate::handle_registry::HandleKind::Builder)
+        {
+            return std::ptr::null_mut();
+        }
+
         // SAFETY: The caller is assumed to uphold the safety requirements
         // for `builder` documented above. We take ownership here.
         let mut builder = unsafe { Box::from_raw(builder) };
-
-        // W2.5: the builder is consumed by this call, so unregister it.
-        let builder_addr = &*builder as *const ServoBuilder as usize;
-        crate::handle_registry::unregister(builder_addr, crate::handle_registry::HandleKind::Builder);
 
         if let Some(options) = builder.options.take() {
             rust_builder = rust_builder.opts(*options);

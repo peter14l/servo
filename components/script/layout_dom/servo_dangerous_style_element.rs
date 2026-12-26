@@ -485,8 +485,7 @@ impl<'dom> style::dom::TElement for ServoDangerousStyleElement<'dom> {
             let node = Node::from_untrusted_node_address(untrusted_address)?;
             let trusted_address = node.to_trusted_node_address();
             let servo_layout_node = ServoLayoutNode::new(&trusted_address);
-            let host = servo_layout_node.as_element()?;
-            host
+            servo_layout_node.as_element()?
         };
         host.shadow_root()?.implicit_scope_for_sheet(sheet_index)
     }

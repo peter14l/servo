@@ -53,22 +53,22 @@ Servo is currently a prototype engine (README) and is **not** production ready b
 - C API unit/integration tests + ASAN/UBSAN fuzz smoke in CI nightly
 - No new crashes on malformed inputs corpus
 
-### Batch 3 — Security architecture defaults
+### Batch 3 — Security architecture defaults (in progress)
 **Priority:** Critical  
 **Changes**
-- Default-on sandbox/multiprocess where supported; clear capability reporting.
-- Windows sandbox design implementation track (broker/AppContainer) or hard "unsupported for untrusted content" runtime gate.
-- Network/cookie/storage isolation fixes (CHIPS partition key propagation, SameSite/partition correctness) with WPT/regression tests.
+- Default-on sandbox/multiprocess where supported; clear capability reporting (`servo_capi_is_sandboxing_supported`, `servo_options_set_sandbox` fail-closed on unsupported targets).
+- Windows sandbox Job Object hardening (`JOB_OBJECT_LIMIT_ACTIVE_PROCESS | JOB_OBJECT_LIMIT_DIE_ON_UNHANDLED_EXCEPTION | JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` in `components/servo/servo.rs`); AppContainer/broker profile remains tracked in `WINDOWS_SANDBOX_DESIGN.md`.
+- Network/cookie/storage isolation fixes: propagated top-level CHIPS `partition_key` into `Set-Cookie` handling (`components/net/cookie.rs`, `components/net/http_loader.rs`) with regression test `test_partitioned_cookie_cross_site_set_and_send`.
 
 **Verification**
-- WPT cookie/storage/fetch subsets; platform sandbox tests; manual threat-model checklist
+- `cargo test --all-targets` (CI), C API integration tests, and Windows browser build
 
-### Batch 4 — Compatibility & stability scale-up
+### Batch 4 — Compatibility & stability scale-up (in progress)
 **Priority:** High  
 **Changes**
-- Establish top-site/app corpus and CI smoke (crash-free, load, input, navigation).
-- Drive priority WPT suites to published thresholds per platform (DOM/events/fetch/layout/forms/navigation/storage).
-- Add 24h soak, leak, and perf budgets (Speedometer/startup/memory) with regression gates.
+- Added `ci-scripts-tests` job in `.github/workflows/ci.yml` to run WPT evidence/pass-rate/scope unit tests (`etc/ci/tests/`).
+- Added rapid handle-churn stress test (`test_capi_rapid_handle_churn`) and `ServoPreferences`/`ServoUserScript`/`ServoUserStyleSheet` handle-registry guards (`tests/capi/c/test_api.c`).
+- Remaining: top-site/app corpus CI smoke, WPT suite threshold gating, and 24h soak/leak/perf budgets.
 
 **Verification**
 - Dashboarded trend lines; threshold gates for release candidates

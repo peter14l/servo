@@ -78,6 +78,18 @@ impl ServoCookie {
         request: &ServoUrl,
         source: CookieSource,
     ) -> Option<ServoCookie> {
+        Self::from_cookie_string_with_partition(cookie_str, request, source, None)
+    }
+
+    /// Parses a `Set-Cookie` string, attributing any `Partitioned` (CHIPS)
+    /// cookie to `top_level_partition_key` when provided (falling back to the
+    /// request URL's registrable host).
+    pub fn from_cookie_string_with_partition(
+        cookie_str: &str,
+        request: &ServoUrl,
+        source: CookieSource,
+        top_level_partition_key: Option<String>,
+    ) -> Option<ServoCookie> {
         let mut cookie = Cookie::parse(cookie_str.to_owned()).ok()?;
 
         let is_partitioned = cookie_str
@@ -90,7 +102,10 @@ impl ServoCookie {
         }
 
         let partition_key = if is_partitioned {
-            Some(reg_host(request.host_str().unwrap_or("")))
+            Some(
+                top_level_partition_key
+                    .unwrap_or_else(|| reg_host(request.host_str().unwrap_or(""))),
+            )
         } else {
             None
         };

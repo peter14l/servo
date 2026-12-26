@@ -918,3 +918,44 @@ fn test_partitioned_cookie_storage_send_block_top_level_site() {
     assert!(sent_diff.contains("unpart=1"));
     assert!(!sent_diff.split("; ").any(|pair| pair.starts_with("part=")));
 }
+
+#[test]
+fn test_partitioned_cookie_cross_site_set_and_send() {
+    let mut storage = CookieStorage::new(150);
+    let tracker_url = ServoUrl::parse("https://tracker.example/pixel").unwrap();
+    let source = CookieSource::HTTP;
+
+    let cookie = ServoCookie::from_cookie_string_with_partition(
+        "sid=abc; Secure; SameSite=None; Partitioned",
+        &tracker_url,
+        source,
+        Some("site-a.example".to_string()),
+    )
+    .unwrap();
+    assert_eq!(cookie.partition_key, Some("site-a.example".to_string()));
+    storage.push(cookie, &tracker_url, source);
+
+    let site_a_context = SameSiteContext {
+        cross_site: true,
+        top_level_navigation: false,
+        safe_method: true,
+        partition_key: Some("site-a.example".to_string()),
+    };
+    let site_b_context = SameSiteContext {
+        cross_site: true,
+        top_level_navigation: false,
+        safe_method: true,
+        partition_key: Some("site-b.example".to_string()),
+    };
+
+    let sent_a = storage
+        .cookies_for_url_with_context(&tracker_url, source, site_a_context)
+        .unwrap();
+    assert_eq!(sent_a, "sid=abc");
+
+    assert!(
+        storage
+            .cookies_for_url_with_context(&tracker_url, source, site_b_context)
+            .is_none()
+    );
+}

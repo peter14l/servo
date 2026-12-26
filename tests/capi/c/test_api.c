@@ -2268,6 +2268,35 @@ int test_capi_preferences_and_ucm_handle_guards(void)
     return 0;
 }
 
+int test_capi_rapid_handle_churn(void)
+{
+    for (int i = 0; i < 100; i++) {
+        ServoOptions* opts = servo_options_create();
+        ServoPreferences* prefs = servo_preferences_create();
+        ServoRequestContext* ctx = servo_request_context_create();
+        ServoDictionaryValue* dict = servo_dictionary_create();
+        ServoListValue* list = servo_list_create();
+        ServoValue* val = servo_value_create();
+        if (!opts || !prefs || !ctx || !dict || !list || !val) {
+            servo_options_free(opts);
+            servo_preferences_free(prefs);
+            servo_request_context_free(ctx);
+            servo_dictionary_free(dict);
+            servo_list_free(list);
+            servo_value_free(val);
+            return 1;
+        }
+        servo_value_set_int(val, i);
+        servo_dictionary_set_key(dict, "k", val);
+        servo_dictionary_free(dict);
+        servo_list_free(list);
+        servo_request_context_free(ctx);
+        servo_preferences_free(prefs);
+        servo_options_free(opts);
+    }
+    return 0;
+}
+
 /* Covers the sandbox secure-default (S3.1): requesting a sandbox on a
  * platform/build that cannot create one must be refused with
  * InvalidArgument instead of silently leaving content unprotected. */
@@ -3483,6 +3512,7 @@ int run_c_api_tests(void)
     RUN_TEST(test_options_handle_validation);
     RUN_TEST(test_capi_bool_options_invalid_arg_table);
     RUN_TEST(test_capi_preferences_and_ucm_handle_guards);
+    RUN_TEST(test_capi_rapid_handle_churn);
     RUN_TEST(test_options_sandbox_secure_default);
     RUN_TEST(test_proxy_config_struct_size_validation);
     RUN_TEST(test_cookie_filter_struct_size_validation);

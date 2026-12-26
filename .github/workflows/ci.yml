@@ -46,6 +46,13 @@ jobs:
       - uses: actions/checkout@v4
       - run: python3 etc/ci/check_capi_no_panics.py
 
+  ci-scripts-tests:
+    name: CI script unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m unittest discover -s etc/ci/tests -v
+
   check:
     name: cargo check
     runs-on: ubuntu-latest

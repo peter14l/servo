@@ -1557,6 +1557,8 @@ mod windows_sandbox {
     const PROCESS_STRICT_HANDLE_CHECK_POLICY: i32 = 3;
     const PROCESS_EXTENSION_POINT_DISABLE_POLICY: i32 = 6;
     const JOB_OBJECT_LIMIT_ACTIVE_PROCESS: u32 = 0x00000008;
+    const JOB_OBJECT_LIMIT_DIE_ON_UNHANDLED_EXCEPTION: u32 = 0x00000400;
+    const JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE: u32 = 0x00002000;
     const JOB_OBJECT_EXTENDED_LIMIT_INFORMATION: i32 = 9;
 
     unsafe extern "system" {
@@ -1642,7 +1644,9 @@ mod windows_sandbox {
             let job = CreateJobObjectW(std::ptr::null(), std::ptr::null());
             if !job.is_null() {
                 let mut info: JobobjectExtendedLimitInformation = std::mem::zeroed();
-                info.basic_limit_information.limit_flags = JOB_OBJECT_LIMIT_ACTIVE_PROCESS;
+                info.basic_limit_information.limit_flags = JOB_OBJECT_LIMIT_ACTIVE_PROCESS |
+                    JOB_OBJECT_LIMIT_DIE_ON_UNHANDLED_EXCEPTION |
+                    JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
                 info.basic_limit_information.active_process_limit = 1;
 
                 if SetInformationJobObject(

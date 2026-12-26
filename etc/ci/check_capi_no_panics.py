@@ -19,7 +19,8 @@ import re
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 CAPI = ROOT / "ffi" / "capi"
 PAT = re.compile(
-    r"\b(unwrap\(|expect\(|panic!\(|assert!\(|assert_eq!\(|assert_ne!\(|unimplemented!\(|todo!\()"
+    r"\b(unwrap\(|expect\(|panic!\(|assert!\(|assert_eq!\(|"
+    r"assert_ne!\(|unimplemented!\(|todo!\()"
 )
 # Allowlist lines that are comments/docs only is not needed; we scan code lines.
 

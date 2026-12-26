@@ -150,7 +150,9 @@ impl TransmitBodyConnectHandler {
         ROUTER.add_typed_route(
             chunk_request_receiver,
             Box::new(move |message| {
-                let request = message.unwrap();
+                let Ok(request) = message else {
+                    return;
+                };
                 match request {
                     BodyChunkRequest::Connect(sender) => {
                         body_handler.start_reading(sender);
@@ -283,16 +285,20 @@ impl TransmitBodyConnectHandler {
                 // Step 5, the parallel steps waiting for and handling the result of the read promise,
                 // are a combination of the promise native handler here,
                 // and the corresponding IPC route in `component::net::http_loader`.
+                let Some(control_sender) = control_sender else {
+                    return;
+                };
+
                 rooted!(&in(cx) let mut promise_handler = Some(TransmitBodyPromiseHandler {
                     bytes_sender: bytes_sender.clone(),
                     stream: Dom::from_ref(&rooted_stream),
-                    control_sender: control_sender.clone().unwrap(),
+                    control_sender: control_sender.clone(),
                 }));
 
                 rooted!(&in(cx) let mut rejection_handler = Some(TransmitBodyPromiseRejectionHandler {
                     bytes_sender,
                     stream: Dom::from_ref(&rooted_stream),
-                    control_sender: control_sender.unwrap(),
+                    control_sender,
                 }));
 
                 let handler =
@@ -454,7 +460,10 @@ impl ExtractedBody {
         ROUTER.add_typed_route(
             chunk_request_receiver,
             Box::new(move |message| {
-                match message.unwrap() {
+                let Ok(message) = message else {
+                    return;
+                };
+                match message {
                     BodyChunkRequest::Connect(sender) => {
                         body_handler.start_reading(sender);
                     },

@@ -461,6 +461,9 @@ pub unsafe extern "C" fn servo_options_set_hang_monitor_kill_script(
 /// Returns `ServoError::InvalidArgument` if `options` is not a live handle:
 /// never created, already freed, or not an options handle at all.
 /// Returns `ServoError::NullArgument` if `options` is null.
+/// Returns `ServoError::InvalidArgument` if `sandbox` is `true` but sandboxing
+/// is not supported on this platform/build — a sandbox that cannot be created
+/// must never be silently reported as active.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn servo_options_set_sandbox(
     options: *mut ServoOptions,
@@ -474,6 +477,17 @@ pub unsafe extern "C" fn servo_options_set_sandbox(
         // or a pointer to something that is not an options handle) instead of
         // dereferencing it.
         if !crate::handle_registry::is_live(options, crate::handle_registry::HandleKind::Options) {
+            return ServoError::InvalidArgument;
+        }
+
+        // S3.1: never pretend a sandbox is active when this build cannot
+        // create one. Enabling sandbox on an unsupported platform returns an
+        // error instead of silently leaving content unprotected.
+        if sandbox && !crate::servo_capi_is_sandboxing_supported() {
+            warn!(
+                "servo_options_set_sandbox(true) refused: sandboxing is not supported on this \
+                 platform/build; content will run unsandboxed"
+            );
             return ServoError::InvalidArgument;
         }
 

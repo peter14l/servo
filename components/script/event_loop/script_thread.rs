@@ -4396,7 +4396,7 @@ impl ScriptThread {
                 msg,
             };
             let message = ScriptToDevtoolsControlMsg::ReportCSSError(pipeline_id, css_error);
-            sender.send(message).unwrap();
+            let _ = sender.send(message);
         }
     }
 
@@ -4415,7 +4415,9 @@ impl ScriptThread {
                         TargetSnapshotParams::default(),
                     ),
                 ))
-                .unwrap();
+                .unwrap_or_else(|e| {
+                    log::warn!("Failed to send LoadUrl to constellation: {e:?}");
+                });
         }
     }
 
@@ -4437,7 +4439,9 @@ impl ScriptThread {
                         ),
                     ),
                 ))
-                .unwrap();
+                .unwrap_or_else(|e| {
+                    log::warn!("Failed to send TraverseHistory to constellation: {e:?}");
+                });
         }
     }
 

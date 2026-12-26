@@ -11,6 +11,7 @@ cargo-fuzz = true
 
 [dependencies]
 libfuzzer-sys = "0.4"
+http = "1"
 
 [dependencies.net]
 package = "servo-net"
@@ -49,5 +50,17 @@ doc = false
 [[bin]]
 name = "fuzz_servo_value_json"
 path = "fuzz_targets/fuzz_servo_value_json.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "fuzz_url_parser"
+path = "fuzz_targets/fuzz_url_parser.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "fuzz_http_header"
+path = "fuzz_targets/fuzz_http_header.rs"
 test = false
 doc = false

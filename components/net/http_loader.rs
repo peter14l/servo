@@ -2349,10 +2349,16 @@ async fn http_network_fetch(
             // https://fetch.spec.whatwg.org/#websocket-opening-handshake
 
             let (resource_event_sender, dom_action_receiver) = {
-                let mut websocket_chan = context.websocket_chan.as_ref().unwrap().lock();
+                let Some(websocket_chan) = context.websocket_chan.as_ref() else {
+                    return Response::network_error(NetworkError::ConnectionFailure);
+                };
+                let mut websocket_chan = websocket_chan.lock();
+                let Some(dom_action_receiver) = websocket_chan.receiver.take() else {
+                    return Response::network_error(NetworkError::ConnectionFailure);
+                };
                 (
                     websocket_chan.sender.clone(),
-                    websocket_chan.receiver.take().unwrap(),
+                    dom_action_receiver,
                 )
             };
 

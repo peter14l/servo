@@ -348,7 +348,7 @@ pub(crate) fn handle_get_children(
     });
     children.extend(children_iter);
 
-    reply.send(Some(children));
+    let _ = reply.send(Some(children));
 }
 
 pub(crate) fn handle_get_attribute_style(

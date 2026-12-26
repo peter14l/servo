@@ -459,7 +459,8 @@ impl OneshotTimers {
         let base_time = self.base_time();
 
         // Since the event id was the expected one, at least one timer should be due.
-        let Some(back_timer) = self.timers.borrow().back() else {
+        let timers = self.timers.borrow();
+        let Some(back_timer) = timers.back() else {
             warn!("Unexpected timing!");
             return;
         };
@@ -467,6 +468,7 @@ impl OneshotTimers {
             warn!("Unexpected timing!");
             return;
         }
+        drop(timers);
 
         // select timers to run to prevent firing timers
         // that were installed during fire of another timer

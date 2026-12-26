@@ -330,7 +330,6 @@ pub(crate) fn serialize_html_fragment<S: Serializer>(
                         serializer.write_processing_instruction(&pi.target().str(), &data)?;
                     }
                 },
-                },
 
                 NodeTypeId::DocumentFragment(_) | NodeTypeId::Attr => {},
 

@@ -167,7 +167,7 @@ impl OfflineAudioContextMethods<crate::DomTypeHolder> for OfflineAudioContext {
             .task_manager()
             .dom_manipulation_task_source()
             .to_sendable();
-        Builder::new()
+        if let Err(e) = Builder::new()
             .name("OfflineACResolver".to_owned())
             .spawn(move || {
                 let _ = receiver.recv();
@@ -212,14 +212,14 @@ impl OfflineAudioContextMethods<crate::DomTypeHolder> for OfflineAudioContext {
                     event.upcast::<Event>().fire(cx, this.upcast());
                 }));
             })
-            .unwrap_or_else(|e| {
-                warn!("Failed to spawn offline audio thread: {e:?}");
-                promise.reject_error(
-                    cx,
-                    Error::Type(c"Could not start offline rendering".to_owned()),
-                );
-                return;
-            });
+        {
+            warn!("Failed to spawn offline audio thread: {e:?}");
+            promise.reject_error(
+                cx,
+                Error::Type(c"Could not start offline rendering".to_owned()),
+            );
+            return promise;
+        }
 
         if self
             .context

@@ -2063,7 +2063,7 @@ impl TreeSink for Sink {
         let cx = &mut cx;
 
         if let Some(ref parent) = target.GetParentNode() {
-            parent.RemoveChild(cx, target).unwrap();
+            let _ = parent.RemoveChild(cx, target);
         }
     }
 
@@ -2081,7 +2081,7 @@ impl TreeSink for Sink {
         let cx = &mut cx;
 
         while let Some(ref child) = node.GetFirstChild() {
-            new_parent.AppendChild(cx, child).unwrap();
+            let _ = new_parent.AppendChild(cx, child);
         }
     }
 
@@ -2282,13 +2282,17 @@ fn attach_declarative_shadow_inner(
     template: &Node,
     attributes: &[Attribute],
 ) -> bool {
-    let host_element = host.downcast::<Element>().unwrap();
+    let Some(host_element) = host.downcast::<Element>() else {
+        return false;
+    };
 
     if host_element.shadow_root().is_some() {
         return false;
     }
 
-    let template_element = template.downcast::<HTMLTemplateElement>().unwrap();
+    let Some(template_element) = template.downcast::<HTMLTemplateElement>() else {
+        return false;
+    };
 
     // Step 3. Let mode be templateStartTag's shadowrootmode attribute's value.
     // Step 4. Let slotAssignment be "named".

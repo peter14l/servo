@@ -24,6 +24,10 @@ path = "../components/shared/net"
 package = "servo-url"
 path = "../components/url"
 
+[dependencies.servo-capi]
+package = "servo-capi"
+path = "../ffi/capi"
+
 [[bin]]
 name = "fuzz_cookie_parser"
 path = "fuzz_targets/fuzz_cookie_parser.rs"
@@ -39,5 +43,11 @@ doc = false
 [[bin]]
 name = "fuzz_cookie_partitioning"
 path = "fuzz_targets/fuzz_cookie_partitioning.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "fuzz_servo_value_json"
+path = "fuzz_targets/fuzz_servo_value_json.rs"
 test = false
 doc = false

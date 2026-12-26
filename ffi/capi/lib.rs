@@ -419,6 +419,24 @@ pub(crate) mod handle_registry {
     pub(crate) enum HandleKind {
         /// A `ServoOptions` handle.
         Options,
+        /// A `ServoBuilder` handle.
+        Builder,
+        /// A `RenderingContext` handle.
+        RenderingContext,
+        /// A `ServoValue` handle.
+        Value,
+        /// A `ServoDictionaryValue` handle.
+        DictionaryValue,
+        /// A `ServoListValue` handle.
+        ListValue,
+        /// A `ServoWebViewBuilder` handle.
+        WebViewBuilder,
+        /// A `Servo` handle.
+        Servo,
+        /// A `ServoSiteDataManager` handle.
+        SiteDataManager,
+        /// A `ServoRequestContext` handle.
+        RequestContext,
     }
 
     fn live_handles() -> &'static Mutex<HashSet<(usize, HandleKind)>> {
@@ -726,7 +744,11 @@ pub fn ensure_panic_hook_installed() {
 #[unsafe(no_mangle)]
 pub extern "C" fn servo_builder_create() -> *mut ServoBuilder {
     ensure_panic_hook_installed();
-    ServoError::catch_ffi_ptr(|| Box::into_raw(Box::new(ServoBuilder::default())))
+    ServoError::catch_ffi_ptr(|| {
+        let builder = Box::into_raw(Box::new(ServoBuilder::default()));
+        crate::handle_registry::register(builder, crate::handle_registry::HandleKind::Builder);
+        builder
+    })
 }
 
 /// Sets the preferences to be used by the `Servo` instance.
@@ -761,6 +783,9 @@ pub unsafe extern "C" fn servo_builder_set_preferences(
     ServoError::catch_ffi(|| {
         if builder.is_null() {
             return ServoError::NullArgument;
+        }
+        if !crate::handle_registry::is_live(builder, crate::handle_registry::HandleKind::Builder) {
+            return ServoError::InvalidArgument;
         }
         if preferences.is_null() {
             return ServoError::NullArgument;
@@ -810,6 +835,9 @@ pub unsafe extern "C" fn servo_builder_set_options(
     ServoError::catch_ffi(|| {
         if builder.is_null() {
             return ServoError::NullArgument;
+        }
+        if !crate::handle_registry::is_live(builder, crate::handle_registry::HandleKind::Builder) {
+            return ServoError::InvalidArgument;
         }
         if options.is_null() {
             return ServoError::NullArgument;
@@ -868,6 +896,9 @@ pub unsafe extern "C" fn servo_builder_set_event_loop_waker(
         if builder.is_null() {
             return ServoError::NullArgument;
         }
+        if !crate::handle_registry::is_live(builder, crate::handle_registry::HandleKind::Builder) {
+            return ServoError::InvalidArgument;
+        }
 
         if !is_compatible_struct_size(
             event_loop_waker.struct_size,
@@ -922,6 +953,9 @@ pub unsafe extern "C" fn servo_builder_set_delegate(
         if builder.is_null() {
             return ServoError::NullArgument;
         }
+        if !crate::handle_registry::is_live(builder, crate::handle_registry::HandleKind::Builder) {
+            return ServoError::InvalidArgument;
+        }
 
         if !is_compatible_struct_size(delegate.struct_size, std::mem::size_of::<ServoDelegate>()) {
             return ServoError::InvalidArgument;
@@ -961,11 +995,18 @@ pub unsafe extern "C" fn servo_builder_build(builder: *mut ServoBuilder) -> *mut
         if builder.is_null() {
             return std::ptr::null_mut();
         }
+        if !crate::handle_registry::is_live(builder, crate::handle_registry::HandleKind::Builder) {
+            return std::ptr::null_mut();
+        }
         let mut rust_builder = servo_api::ServoBuilder::default();
 
         // SAFETY: The caller is assumed to uphold the safety requirements
         // for `builder` documented above. We take ownership here.
         let mut builder = unsafe { Box::from_raw(builder) };
+
+        // W2.5: the builder is consumed by this call, so unregister it.
+        let builder_addr = &*builder as *const ServoBuilder as usize;
+        crate::handle_registry::unregister(builder_addr, crate::handle_registry::HandleKind::Builder);
 
         if let Some(options) = builder.options.take() {
             rust_builder = rust_builder.opts(*options);
@@ -989,7 +1030,9 @@ pub unsafe extern "C" fn servo_builder_build(builder: *mut ServoBuilder) -> *mut
         if let Some(delegate) = builder.delegate.take() {
             servo.set_delegate(delegate);
         }
-        Box::into_raw(Box::new(servo))
+        let servo_ptr = Box::into_raw(Box::new(servo));
+        crate::handle_registry::register(servo_ptr, crate::handle_registry::HandleKind::Servo);
+        servo_ptr
     })
 }
 
@@ -1009,6 +1052,9 @@ pub unsafe extern "C" fn servo_builder_free(builder: *mut ServoBuilder) -> Servo
     ServoError::catch_ffi(|| {
         if builder.is_null() {
             return ServoError::NullArgument;
+        }
+        if !crate::handle_registry::unregister(builder, crate::handle_registry::HandleKind::Builder) {
+            return ServoError::InvalidArgument;
         }
 
         // SAFETY: The caller is assumed to uphold the safety requirements

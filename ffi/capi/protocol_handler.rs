@@ -112,6 +112,9 @@ pub unsafe extern "C" fn servo_builder_register_protocol_handler(
         if builder.is_null() || scheme.is_null() || (callback as *const ()).is_null() {
             return ServoError::NullArgument;
         }
+        if !crate::handle_registry::is_live(builder, crate::handle_registry::HandleKind::Builder) {
+            return ServoError::InvalidArgument;
+        }
 
         let scheme_str = match unsafe { std::ffi::CStr::from_ptr(scheme) }.to_str() {
             Ok(s) => s.to_string(),

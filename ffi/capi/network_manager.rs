@@ -46,6 +46,9 @@ pub unsafe extern "C" fn servo_get_network_manager(servo: *mut Servo) -> *mut Se
         if servo.is_null() {
             return std::ptr::null_mut();
         }
+        if !crate::handle_registry::is_live(servo, crate::handle_registry::HandleKind::Servo) {
+            return std::ptr::null_mut();
+        }
 
         // SAFETY: The caller is assumed to uphold the safety requirements above.
         let servo = unsafe { &*servo }.clone();

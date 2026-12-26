@@ -227,6 +227,9 @@ pub unsafe extern "C" fn servo_site_data_visit_all_cookies(
         if manager.is_null() {
             return crate::ServoError::NullArgument;
         }
+        if !crate::handle_registry::is_live(manager, crate::handle_registry::HandleKind::SiteDataManager) {
+            return crate::ServoError::InvalidArgument;
+        }
         if visitor.is_none() {
             return crate::ServoError::NullArgument;
         }
@@ -278,6 +281,9 @@ pub unsafe extern "C" fn servo_site_data_visit_cookies_for_url(
     crate::ServoError::catch_ffi(|| {
         if manager.is_null() {
             return crate::ServoError::NullArgument;
+        }
+        if !crate::handle_registry::is_live(manager, crate::handle_registry::HandleKind::SiteDataManager) {
+            return crate::ServoError::InvalidArgument;
         }
         if url.is_null() {
             return crate::ServoError::NullArgument;
@@ -344,6 +350,9 @@ pub unsafe extern "C" fn servo_site_data_delete_all_cookies(
     crate::ServoError::catch_ffi(|| {
         if manager.is_null() {
             return crate::ServoError::NullArgument;
+        }
+        if !crate::handle_registry::is_live(manager, crate::handle_registry::HandleKind::SiteDataManager) {
+            return crate::ServoError::InvalidArgument;
         }
 
         // SAFETY: The caller is assumed to uphold the safety requirements.
@@ -463,6 +472,9 @@ pub unsafe extern "C" fn servo_site_data_delete_cookies_for_url(
         if manager.is_null() {
             return crate::ServoError::NullArgument;
         }
+        if !crate::handle_registry::is_live(manager, crate::handle_registry::HandleKind::SiteDataManager) {
+            return crate::ServoError::InvalidArgument;
+        }
         if url.is_null() {
             return crate::ServoError::NullArgument;
         }
@@ -523,6 +535,9 @@ pub unsafe extern "C" fn servo_site_data_delete_cookie(
     crate::ServoError::catch_ffi(|| {
         if manager.is_null() {
             return crate::ServoError::NullArgument;
+        }
+        if !crate::handle_registry::is_live(manager, crate::handle_registry::HandleKind::SiteDataManager) {
+            return crate::ServoError::InvalidArgument;
         }
         if url.is_null() {
             return crate::ServoError::NullArgument;
@@ -585,6 +600,9 @@ pub unsafe extern "C" fn servo_site_data_flush_store(
     crate::ServoError::catch_ffi(|| {
         if manager.is_null() {
             return crate::ServoError::NullArgument;
+        }
+        if !crate::handle_registry::is_live(manager, crate::handle_registry::HandleKind::SiteDataManager) {
+            return crate::ServoError::InvalidArgument;
         }
 
         // SAFETY: The caller is assumed to uphold the safety requirements.

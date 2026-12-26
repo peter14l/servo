@@ -150,7 +150,16 @@ pub unsafe extern "C" fn servo_webview_builder_create(
         if servo.is_null() {
             return std::ptr::null_mut();
         }
+        if !crate::handle_registry::is_live(servo, crate::handle_registry::HandleKind::Servo) {
+            return std::ptr::null_mut();
+        }
         if context.is_null() {
+            return std::ptr::null_mut();
+        }
+        if !crate::handle_registry::is_live(context, crate::handle_registry::HandleKind::RenderingContext) {
+            return std::ptr::null_mut();
+        }
+        if !crate::handle_registry::unregister(context, crate::handle_registry::HandleKind::RenderingContext) {
             return std::ptr::null_mut();
         }
 
@@ -162,7 +171,7 @@ pub unsafe extern "C" fn servo_webview_builder_create(
         // for `context` documented above. We take ownership here.
         let boxed_c_context = unsafe { Box::from_raw(context) };
 
-        Box::into_raw(Box::new(ServoWebViewBuilder {
+        let builder = Box::into_raw(Box::new(ServoWebViewBuilder {
             servo: Some(servo.clone()),
             rendering_context: boxed_c_context.inner,
             url: None,
@@ -174,7 +183,12 @@ pub unsafe extern "C" fn servo_webview_builder_create(
             hidpi_scale_factor: None,
             create_new_request: None,
             is_private: false,
-        }))
+        }));
+        crate::handle_registry::register(
+            builder,
+            crate::handle_registry::HandleKind::WebViewBuilder,
+        );
+        builder
     })
 }
 
@@ -208,6 +222,10 @@ pub unsafe extern "C" fn servo_webview_builder_set_url(
     ServoError::catch_ffi(|| {
         if builder.is_null() {
             return ServoError::NullArgument;
+        }
+        if !crate::handle_registry::is_live(builder, crate::handle_registry::HandleKind::WebViewBuilder)
+        {
+            return ServoError::InvalidArgument;
         }
         if url.is_null() {
             return ServoError::NullArgument;
@@ -270,6 +288,10 @@ pub unsafe extern "C" fn servo_webview_builder_set_delegate(
         if builder.is_null() {
             return ServoError::NullArgument;
         }
+        if !crate::handle_registry::is_live(builder, crate::handle_registry::HandleKind::WebViewBuilder)
+        {
+            return ServoError::InvalidArgument;
+        }
         if !crate::is_compatible_struct_size(
             delegate.struct_size,
             std::mem::size_of::<ServoWebViewDelegate>(),
@@ -318,6 +340,10 @@ pub unsafe extern "C" fn servo_webview_builder_set_clipboard_delegate(
     ServoError::catch_ffi(|| {
         if builder.is_null() {
             return ServoError::NullArgument;
+        }
+        if !crate::handle_registry::is_live(builder, crate::handle_registry::HandleKind::WebViewBuilder)
+        {
+            return ServoError::InvalidArgument;
         }
         if !crate::is_compatible_struct_size(
             delegate.struct_size,
@@ -372,6 +398,10 @@ pub unsafe extern "C" fn servo_webview_builder_set_gamepad_delegate(
         if builder.is_null() {
             return ServoError::NullArgument;
         }
+        if !crate::handle_registry::is_live(builder, crate::handle_registry::HandleKind::WebViewBuilder)
+        {
+            return ServoError::InvalidArgument;
+        }
         if !crate::is_compatible_struct_size(
             delegate.struct_size,
             std::mem::size_of::<ServoGamepadDelegate>(),
@@ -401,6 +431,10 @@ pub unsafe extern "C" fn servo_webview_builder_set_hidpi_scale_factor(
         if builder.is_null() {
             return ServoError::NullArgument;
         }
+        if !crate::handle_registry::is_live(builder, crate::handle_registry::HandleKind::WebViewBuilder)
+        {
+            return ServoError::InvalidArgument;
+        }
         if scale <= 0.0 || !scale.is_finite() {
             return ServoError::InvalidState;
         }
@@ -423,6 +457,10 @@ pub unsafe extern "C" fn servo_webview_builder_set_private_browsing(
     ServoError::catch_ffi(|| {
         if builder.is_null() {
             return ServoError::NullArgument;
+        }
+        if !crate::handle_registry::is_live(builder, crate::handle_registry::HandleKind::WebViewBuilder)
+        {
+            return ServoError::InvalidArgument;
         }
         unsafe {
             (*builder).is_private = is_private;
@@ -457,10 +495,21 @@ pub unsafe extern "C" fn servo_webview_builder_build(
         if builder.is_null() {
             return std::ptr::null_mut();
         }
+        if !crate::handle_registry::is_live(builder, crate::handle_registry::HandleKind::WebViewBuilder)
+        {
+            return std::ptr::null_mut();
+        }
 
         // SAFETY: The caller is assumed to uphold the safety requirements
         // for `builder` documented above. We take ownership here.
-        let builder = unsafe { Box::from_raw(builder) };
+        let mut builder = unsafe { Box::from_raw(builder) };
+
+        // W2.5: the builder is consumed by this call, so unregister it.
+        let builder_addr = &*builder as *const ServoWebViewBuilder as usize;
+        crate::handle_registry::unregister(
+            builder_addr,
+            crate::handle_registry::HandleKind::WebViewBuilder,
+        );
 
         let ServoWebViewBuilder {
             servo,
@@ -547,6 +596,10 @@ pub unsafe extern "C" fn servo_webview_builder_free(
         if builder.is_null() {
             return ServoError::NullArgument;
         }
+        if !crate::handle_registry::unregister(builder, crate::handle_registry::HandleKind::WebViewBuilder)
+        {
+            return ServoError::InvalidArgument;
+        }
 
         // SAFETY: The caller is assumed to uphold the safety requirements
         // for `builder` documented above.
@@ -611,6 +664,12 @@ pub unsafe extern "C" fn servo_create_new_webview_builder_create(
         if request.is_null() || context.is_null() {
             return std::ptr::null_mut();
         }
+        if !crate::handle_registry::is_live(context, crate::handle_registry::HandleKind::RenderingContext) {
+            return std::ptr::null_mut();
+        }
+        if !crate::handle_registry::unregister(context, crate::handle_registry::HandleKind::RenderingContext) {
+            return std::ptr::null_mut();
+        }
 
         // SAFETY: The caller is assumed to uphold the safety requirements
         // for `context` documented above. We take ownership here.
@@ -623,7 +682,7 @@ pub unsafe extern "C" fn servo_create_new_webview_builder_create(
             return std::ptr::null_mut();
         };
 
-        Box::into_raw(Box::new(ServoWebViewBuilder {
+        let builder = Box::into_raw(Box::new(ServoWebViewBuilder {
             servo: None,
             rendering_context: boxed_c_context.inner,
             url: None,
@@ -635,7 +694,12 @@ pub unsafe extern "C" fn servo_create_new_webview_builder_create(
             hidpi_scale_factor: None,
             create_new_request: Some(inner),
             is_private: false,
-        }))
+        }));
+        crate::handle_registry::register(
+            builder,
+            crate::handle_registry::HandleKind::WebViewBuilder,
+        );
+        builder
     })
 }
 

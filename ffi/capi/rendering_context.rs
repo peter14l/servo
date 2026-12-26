@@ -49,10 +49,14 @@ pub extern "C" fn servo_rendering_context_create_software(
     ServoError::catch_ffi_ptr(|| {
         let size = dpi::PhysicalSize::new(width, height);
         match SoftwareRenderingContext::new(size) {
-            Ok(context) => Box::into_raw(Box::new(RenderingContext {
-                inner: Rc::new(context),
-                window_context: None,
-            })),
+            Ok(context) => {
+                let ctx = Box::into_raw(Box::new(RenderingContext {
+                    inner: Rc::new(context),
+                    window_context: None,
+                }));
+                crate::handle_registry::register(ctx, crate::handle_registry::HandleKind::RenderingContext);
+                ctx
+            },
             Err(error) => {
                 log::error!("Failed to create SoftwareRenderingContext: {error:?}");
                 std::ptr::null_mut()
@@ -109,10 +113,12 @@ pub unsafe extern "C" fn servo_rendering_context_create_window(
         match WindowRenderingContext::new(display_handle, window_handle, size) {
             Ok(context) => {
                 let rc = Rc::new(context);
-                Box::into_raw(Box::new(RenderingContext {
+                let ctx = Box::into_raw(Box::new(RenderingContext {
                     inner: rc.clone(),
                     window_context: Some(rc),
-                }))
+                }));
+                crate::handle_registry::register(ctx, crate::handle_registry::HandleKind::RenderingContext);
+                ctx
             },
             Err(error) => {
                 log::error!("Failed to create WindowRenderingContext: {error:?}");
@@ -153,6 +159,10 @@ pub unsafe extern "C" fn servo_rendering_context_create_offscreen(
             log::error!("parent RenderingContext must not be null");
             return std::ptr::null_mut();
         }
+        if !crate::handle_registry::is_live(parent, crate::handle_registry::HandleKind::RenderingContext) {
+            log::error!("parent RenderingContext is not a live handle");
+            return std::ptr::null_mut();
+        }
 
         let size = dpi::PhysicalSize::new(width, height);
         if size.width == 0 || size.height == 0 {
@@ -173,10 +183,12 @@ pub unsafe extern "C" fn servo_rendering_context_create_offscreen(
         // Create the offscreen context as a child of the window context.
         let offscreen_ctx = window_ctx.offscreen_context(size);
 
-        Box::into_raw(Box::new(RenderingContext {
+        let ctx = Box::into_raw(Box::new(RenderingContext {
             inner: Rc::new(offscreen_ctx),
             window_context: None,
-        }))
+        }));
+        crate::handle_registry::register(ctx, crate::handle_registry::HandleKind::RenderingContext);
+        ctx
     })
 }
 
@@ -204,6 +216,9 @@ pub unsafe extern "C" fn servo_rendering_context_free(
     ServoError::catch_ffi(|| {
         if context.is_null() {
             return ServoError::NullArgument;
+        }
+        if !crate::handle_registry::unregister(context, crate::handle_registry::HandleKind::RenderingContext) {
+            return ServoError::InvalidArgument;
         }
 
         // SAFETY: The caller is assumed to uphold the safety requirements
@@ -234,6 +249,9 @@ pub unsafe extern "C" fn servo_rendering_context_present(
     ServoError::catch_ffi(|| {
         if context.is_null() {
             return ServoError::NullArgument;
+        }
+        if !crate::handle_registry::is_live(context, crate::handle_registry::HandleKind::RenderingContext) {
+            return ServoError::InvalidArgument;
         }
 
         // SAFETY: The caller guarantees `context` is valid.
@@ -295,10 +313,12 @@ pub unsafe extern "C" fn servo_rendering_context_create_windows_hwnd(
         match WindowRenderingContext::new(display_handle, window_handle, size) {
             Ok(context) => {
                 let rc = Rc::new(context);
-                Box::into_raw(Box::new(RenderingContext {
+                let ctx = Box::into_raw(Box::new(RenderingContext {
                     inner: rc.clone(),
                     window_context: Some(rc),
-                }))
+                }));
+                crate::handle_registry::register(ctx, crate::handle_registry::HandleKind::RenderingContext);
+                ctx
             },
             Err(error) => {
                 log::error!("Failed to create WindowRenderingContext from HWND: {error:?}");

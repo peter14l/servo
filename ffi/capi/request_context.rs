@@ -67,8 +67,9 @@ pub struct ServoRequestContext {
 #[unsafe(no_mangle)]
 pub extern "C" fn servo_request_context_create() -> *mut ServoRequestContext {
     ServoError::catch_ffi_ptr(|| {
-        let ctx = RequestContext::new();
-        Box::into_raw(Box::new(ServoRequestContext { inner: ctx }))
+        let ctx = Box::into_raw(Box::new(ServoRequestContext { inner: RequestContext::new() }));
+        crate::handle_registry::register(ctx, crate::handle_registry::HandleKind::RequestContext);
+        ctx
     })
 }
 
@@ -93,6 +94,12 @@ pub unsafe extern "C" fn servo_request_context_free(
     ServoError::catch_ffi(|| {
         if context.is_null() {
             return ServoError::NullArgument;
+        }
+        if !crate::handle_registry::unregister(
+            context,
+            crate::handle_registry::HandleKind::RequestContext,
+        ) {
+            return ServoError::InvalidArgument;
         }
 
         // SAFETY: The caller is assumed to uphold the safety requirements
@@ -134,6 +141,12 @@ pub unsafe extern "C" fn servo_request_context_set_cache_path(
     ServoError::catch_ffi(|| {
         if context.is_null() {
             return ServoError::NullArgument;
+        }
+        if !crate::handle_registry::is_live(
+            context,
+            crate::handle_registry::HandleKind::RequestContext,
+        ) {
+            return ServoError::InvalidArgument;
         }
 
         let cache_path = if path.is_null() {
@@ -186,6 +199,12 @@ pub unsafe extern "C" fn servo_request_context_set_cookie_path(
     ServoError::catch_ffi(|| {
         if context.is_null() {
             return ServoError::NullArgument;
+        }
+        if !crate::handle_registry::is_live(
+            context,
+            crate::handle_registry::HandleKind::RequestContext,
+        ) {
+            return ServoError::InvalidArgument;
         }
 
         let cookie_path = if path.is_null() {
@@ -244,6 +263,12 @@ pub unsafe extern "C" fn servo_request_context_set_proxy_config(
     ServoError::catch_ffi(|| {
         if context.is_null() {
             return ServoError::NullArgument;
+        }
+        if !crate::handle_registry::is_live(
+            context,
+            crate::handle_registry::HandleKind::RequestContext,
+        ) {
+            return ServoError::InvalidArgument;
         }
         if config.is_null() {
             return ServoError::NullArgument;
@@ -336,6 +361,12 @@ pub unsafe extern "C" fn servo_request_context_set_accept_language(
         if context.is_null() {
             return ServoError::NullArgument;
         }
+        if !crate::handle_registry::is_live(
+            context,
+            crate::handle_registry::HandleKind::RequestContext,
+        ) {
+            return ServoError::InvalidArgument;
+        }
 
         let accept_language = if lang.is_null() {
             None
@@ -391,8 +422,21 @@ pub unsafe extern "C" fn servo_builder_set_request_context(
         if builder.is_null() {
             return ServoError::NullArgument;
         }
+        if !crate::handle_registry::is_live(builder, crate::handle_registry::HandleKind::Builder) {
+            return ServoError::InvalidArgument;
+        }
         if context.is_null() {
             return ServoError::NullArgument;
+        }
+        if !crate::handle_registry::is_live(context, crate::handle_registry::HandleKind::RequestContext)
+        {
+            return ServoError::InvalidArgument;
+        }
+        if !crate::handle_registry::unregister(
+            context,
+            crate::handle_registry::HandleKind::RequestContext,
+        ) {
+            return ServoError::InvalidArgument;
         }
 
         // SAFETY: The caller is assumed to uphold the safety requirements
@@ -442,8 +486,20 @@ pub unsafe extern "C" fn servo_webview_builder_set_request_context(
         if builder.is_null() {
             return ServoError::NullArgument;
         }
+        if !crate::handle_registry::is_live(builder, crate::handle_registry::HandleKind::WebViewBuilder)
+        {
+            return ServoError::InvalidArgument;
+        }
         if context.is_null() {
             return ServoError::NullArgument;
+        }
+        if !crate::handle_registry::is_live(context, crate::handle_registry::HandleKind::RequestContext)
+        {
+            return ServoError::InvalidArgument;
+        }
+        if !crate::handle_registry::unregister(context, crate::handle_registry::HandleKind::RequestContext)
+        {
+            return ServoError::InvalidArgument;
         }
 
         // SAFETY: The caller is assumed to uphold the safety requirements

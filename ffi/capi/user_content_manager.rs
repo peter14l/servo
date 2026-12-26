@@ -389,6 +389,9 @@ pub unsafe extern "C" fn servo_user_content_manager_create(
         if servo.is_null() {
             return std::ptr::null_mut();
         }
+        if !crate::handle_registry::is_live(servo, crate::handle_registry::HandleKind::Servo) {
+            return std::ptr::null_mut();
+        }
 
         // SAFETY: The caller is assumed to uphold the safety requirements
         // for `servo` documented above.
@@ -512,6 +515,10 @@ pub unsafe extern "C" fn servo_webview_builder_set_user_content_manager(
     ServoError::catch_ffi(|| {
         if builder.is_null() {
             return ServoError::NullArgument;
+        }
+        if !crate::handle_registry::is_live(builder, crate::handle_registry::HandleKind::WebViewBuilder)
+        {
+            return ServoError::InvalidArgument;
         }
         if user_content_manager.is_null() {
             return ServoError::NullArgument;

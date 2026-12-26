@@ -28,9 +28,7 @@ PAT = re.compile(
 def main() -> int:
     bad: list[str] = []
     for path in sorted(CAPI.rglob("*.rs")):
-        for i, line in enumerate(
-            path.read_text(encoding="utf-8", errors="ignore").splitlines(), 1
-        ):
+        for i, line in enumerate(path.read_text(encoding="utf-8", errors="ignore").splitlines(), 1):
             stripped = line.strip()
             if stripped.startswith("//"):
                 continue
@@ -41,9 +39,7 @@ def main() -> int:
         for item in bad:
             print(item)
         return 1
-    print(
-        f"OK: no panic/unwrap/expect/assert/todo macros found under {CAPI.relative_to(ROOT)}"
-    )
+    print(f"OK: no panic/unwrap/expect/assert/todo macros found under {CAPI.relative_to(ROOT)}")
     return 0
 
 

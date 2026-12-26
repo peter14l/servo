@@ -18,25 +18,33 @@ import re
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 CAPI = ROOT / "ffi" / "capi"
-PAT = re.compile(r"\b(unwrap\(|expect\(|panic!\(|assert!\(|assert_eq!\(|assert_ne!\(|unimplemented!\(|todo!\()")
+PAT = re.compile(
+    r"\b(unwrap\(|expect\(|panic!\(|assert!\(|assert_eq!\(|assert_ne!\(|unimplemented!\(|todo!\()"
+)
 # Allowlist lines that are comments/docs only is not needed; we scan code lines.
+
 
 def main() -> int:
     bad: list[str] = []
-    for path in sorted(CAPI.rglob('*.rs')):
-        for i, line in enumerate(path.read_text(encoding='utf-8', errors='ignore').splitlines(), 1):
+    for path in sorted(CAPI.rglob("*.rs")):
+        for i, line in enumerate(
+            path.read_text(encoding="utf-8", errors="ignore").splitlines(), 1
+        ):
             stripped = line.strip()
-            if stripped.startswith('//'):
+            if stripped.startswith("//"):
                 continue
             if PAT.search(line):
                 bad.append(f"{path.relative_to(ROOT)}:{i}:{stripped}")
     if bad:
-        print('C API panic/unwrap guard failed:')
+        print("C API panic/unwrap guard failed:")
         for item in bad:
             print(item)
         return 1
-    print(f'OK: no panic/unwrap/expect/assert/todo macros found under {CAPI.relative_to(ROOT)}')
+    print(
+        f"OK: no panic/unwrap/expect/assert/todo macros found under {CAPI.relative_to(ROOT)}"
+    )
     return 0
 
-if __name__ == '__main__':
+
+if __name__ == "__main__":
     raise SystemExit(main())

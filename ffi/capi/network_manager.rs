@@ -53,7 +53,12 @@ pub unsafe extern "C" fn servo_get_network_manager(servo: *mut Servo) -> *mut Se
         // SAFETY: The caller is assumed to uphold the safety requirements above.
         let servo = unsafe { &*servo }.clone();
 
-        Box::into_raw(Box::new(ServoNetworkManager { servo }))
+        let manager = Box::new(ServoNetworkManager { servo });
+        crate::handle_registry::register(
+            &*manager as *const ServoNetworkManager,
+            crate::handle_registry::HandleKind::NetworkManager,
+        );
+        Box::into_raw(manager)
     })
 }
 
@@ -79,8 +84,16 @@ pub unsafe extern "C" fn servo_network_manager_free(
         if manager.is_null() {
             return ServoError::NullArgument;
         }
+        if !crate::handle_registry::unregister(
+            manager,
+            crate::handle_registry::HandleKind::NetworkManager,
+        ) {
+            return ServoError::InvalidArgument;
+        }
         // SAFETY: The caller is assumed to uphold the safety requirements above.
         unsafe {
+            let _ = Box::from_raw(manager);
+        }
             let _ = Box::from_raw(manager);
         }
         ServoError::Ok
@@ -114,6 +127,9 @@ pub unsafe extern "C" fn servo_network_manager_get_cache_entries(
     buffer_len: usize,
 ) -> usize {
     if manager.is_null() {
+        return 0;
+    }
+    if !crate::handle_registry::is_live(manager, crate::handle_registry::HandleKind::NetworkManager) {
         return 0;
     }
 
@@ -165,6 +181,12 @@ pub unsafe extern "C" fn servo_network_manager_clear_cache(
     ServoError::catch_ffi(|| {
         if manager.is_null() {
             return ServoError::NullArgument;
+        }
+        if !crate::handle_registry::is_live(
+            manager,
+            crate::handle_registry::HandleKind::NetworkManager,
+        ) {
+            return ServoError::InvalidArgument;
         }
         // SAFETY: The caller is assumed to uphold the safety requirements above.
         let manager = unsafe { &*manager };

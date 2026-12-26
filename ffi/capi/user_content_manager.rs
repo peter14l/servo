@@ -246,6 +246,12 @@ pub unsafe extern "C" fn servo_user_content_manager_add_script(
         if user_content_manager.is_null() || script.is_null() {
             return ServoError::NullArgument;
         }
+        if !crate::handle_registry::is_live(
+            user_content_manager,
+            crate::handle_registry::HandleKind::UserContentManager,
+        ) {
+            return ServoError::InvalidArgument;
+        }
         // SAFETY: The caller is assumed to uphold the safety requirements above.
         let user_content_manager = unsafe { &*user_content_manager };
         let script = unsafe { &*script };
@@ -277,6 +283,12 @@ pub unsafe extern "C" fn servo_user_content_manager_remove_script(
     ServoError::catch_ffi(|| {
         if user_content_manager.is_null() || script.is_null() {
             return ServoError::NullArgument;
+        }
+        if !crate::handle_registry::is_live(
+            user_content_manager,
+            crate::handle_registry::HandleKind::UserContentManager,
+        ) {
+            return ServoError::InvalidArgument;
         }
         // SAFETY: The caller is assumed to uphold the safety requirements above.
         let user_content_manager = unsafe { &*user_content_manager };
@@ -317,6 +329,12 @@ pub unsafe extern "C" fn servo_user_content_manager_add_style_sheet(
         if user_content_manager.is_null() || stylesheet.is_null() {
             return ServoError::NullArgument;
         }
+        if !crate::handle_registry::is_live(
+            user_content_manager,
+            crate::handle_registry::HandleKind::UserContentManager,
+        ) {
+            return ServoError::InvalidArgument;
+        }
         // SAFETY: The caller is assumed to uphold the safety requirements above.
         let user_content_manager = unsafe { &*user_content_manager };
         let stylesheet = unsafe { &*stylesheet };
@@ -352,6 +370,12 @@ pub unsafe extern "C" fn servo_user_content_manager_remove_style_sheet(
     ServoError::catch_ffi(|| {
         if user_content_manager.is_null() || stylesheet.is_null() {
             return ServoError::NullArgument;
+        }
+        if !crate::handle_registry::is_live(
+            user_content_manager,
+            crate::handle_registry::HandleKind::UserContentManager,
+        ) {
+            return ServoError::InvalidArgument;
         }
         // SAFETY: The caller is assumed to uphold the safety requirements above.
         let user_content_manager = unsafe { &*user_content_manager };
@@ -398,10 +422,15 @@ pub unsafe extern "C" fn servo_user_content_manager_create(
         let servo = unsafe { &*servo };
 
         let ucm = UserContentManager::new(servo);
-        Box::into_raw(Box::new(ServoUserContentManager {
+        let mut boxed = Box::new(ServoUserContentManager {
             inner: Rc::new(ucm),
             _servo: servo.clone(),
-        }))
+        });
+        crate::handle_registry::register(
+            &*boxed as *const ServoUserContentManager,
+            crate::handle_registry::HandleKind::UserContentManager,
+        );
+        Box::into_raw(boxed)
     })
 }
 
@@ -433,6 +462,12 @@ pub unsafe extern "C" fn servo_user_content_manager_free(
     ServoError::catch_ffi(|| {
         if user_content_manager.is_null() {
             return ServoError::NullArgument;
+        }
+        if !crate::handle_registry::unregister(
+            user_content_manager,
+            crate::handle_registry::HandleKind::UserContentManager,
+        ) {
+            return ServoError::InvalidArgument;
         }
 
         // SAFETY: The caller is assumed to uphold the safety requirements
@@ -473,6 +508,12 @@ pub unsafe extern "C" fn servo_user_content_manager_enable_message_router(
     ServoError::catch_ffi(|| {
         if user_content_manager.is_null() {
             return ServoError::NullArgument;
+        }
+        if !crate::handle_registry::is_live(
+            user_content_manager,
+            crate::handle_registry::HandleKind::UserContentManager,
+        ) {
+            return ServoError::InvalidArgument;
         }
 
         // SAFETY: The caller is assumed to uphold the safety requirements for
@@ -522,6 +563,18 @@ pub unsafe extern "C" fn servo_webview_builder_set_user_content_manager(
         }
         if user_content_manager.is_null() {
             return ServoError::NullArgument;
+        }
+        if !crate::handle_registry::is_live(
+            user_content_manager,
+            crate::handle_registry::HandleKind::UserContentManager,
+        ) {
+            return ServoError::InvalidArgument;
+        }
+        if !crate::handle_registry::unregister(
+            user_content_manager,
+            crate::handle_registry::HandleKind::UserContentManager,
+        ) {
+            return ServoError::InvalidArgument;
         }
 
         // SAFETY: The caller is assumed to uphold the safety requirements

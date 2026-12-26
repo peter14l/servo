@@ -437,6 +437,10 @@ pub(crate) mod handle_registry {
         SiteDataManager,
         /// A `ServoRequestContext` handle.
         RequestContext,
+        /// A `ServoNetworkManager` handle.
+        NetworkManager,
+        /// A `ServoUserContentManager` handle.
+        UserContentManager,
     }
 
     fn live_handles() -> &'static Mutex<HashSet<(usize, HandleKind)>> {

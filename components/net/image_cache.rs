@@ -4,7 +4,6 @@
 
 use std::cell::{Cell, OnceCell};
 use std::cmp::min;
-use std::collections::hash_map::Entry::{Occupied, Vacant};
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::panic::AssertUnwindSafe;
 use std::sync::Arc;
@@ -193,43 +192,27 @@ impl AllPendingLoads {
         origin: ImmutableOrigin,
         cors_status: Option<CorsSettings>,
     ) -> CacheResult<'_> {
-        match self
-            .url_to_load_key
-            .entry((url.clone(), origin.clone(), cors_status))
-        {
-            Occupied(url_entry) => {
-                let load_key = url_entry.get();
-                if let Some(pending_load) = self.loads.get_mut(load_key) {
-                    CacheResult::Hit(*load_key, pending_load)
-                } else {
-                    // Stale url_to_load_key entry; fall through to recreate.
-                    let load_key = self.keygen.next();
-                    url_entry.insert(load_key);
+        let key = (url.clone(), origin.clone(), cors_status);
 
-                    let pending_load = PendingLoad::new(url, origin, cors_status);
-                    match self.loads.entry(load_key) {
-                        Occupied(_) => unreachable!(),
-                        Vacant(load_entry) => {
-                            let mut_load = load_entry.insert(pending_load);
-                            CacheResult::Miss(Some((load_key, mut_load)))
-                        },
-                    }
-                }
-            },
-            Vacant(url_entry) => {
-                let load_key = self.keygen.next();
-                url_entry.insert(load_key);
-
-                let pending_load = PendingLoad::new(url, origin, cors_status);
-                match self.loads.entry(load_key) {
-                    Occupied(_) => unreachable!(),
-                    Vacant(load_entry) => {
-                        let mut_load = load_entry.insert(pending_load);
-                        CacheResult::Miss(Some((load_key, mut_load)))
-                    },
-                }
-            },
+        if let Some(&load_key) = self.url_to_load_key.get(&key) {
+            // Hit when the load is still live.
+            if let Some(pending_load) = self.loads.get_mut(load_key) {
+                return CacheResult::Hit(load_key, pending_load);
+            }
+            // Stale mapping (load gone): re-map to a fresh load.
+            let load_key = self.keygen.next();
+            self.url_to_load_key.insert(key, load_key);
+            let pending_load = PendingLoad::new(url, origin, cors_status);
+            let mut_load = self.loads.entry(load_key).or_insert(pending_load);
+            return CacheResult::Miss(Some((load_key, mut_load)));
         }
+
+        // No mapping yet: create a fresh load and map it.
+        let load_key = self.keygen.next();
+        self.url_to_load_key.insert(key, load_key);
+        let pending_load = PendingLoad::new(url, origin, cors_status);
+        let mut_load = self.loads.entry(load_key).or_insert(pending_load);
+        CacheResult::Miss(Some((load_key, mut_load)))
     }
 }
 

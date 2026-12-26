@@ -203,7 +203,7 @@ impl CookieStorage {
         }
 
         // Step 11
-        if let Some(old_cookie) = old_cookie {
+        if let Ok(Some(old_cookie)) = old_cookie {
             // Step 11.3
             cookie.creation_time = old_cookie.creation_time;
         }

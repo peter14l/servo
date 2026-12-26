@@ -22,6 +22,7 @@ use net_traits::filemanager_thread::{
     FileManagerResult, FileManagerThreadError, FileManagerThreadMsg, FileTokenCheck,
     GetTokenForFileReply, ReadFileProgress, RelativePos,
 };
+use net_traits::NetworkError;
 use net_traits::response::{Response, ResponseBody};
 use parking_lot::{Mutex, RwLock};
 use profile_traits::generic_callback::GenericCallback;
@@ -222,9 +223,14 @@ impl FileManager {
                     return;
                 }
                 let length = {
-                    let Ok(buffer) = reader.fill_buf() else {
-                        let _ = done_sender.send(Data::Error);
-                        return;
+                    let buffer = match reader.fill_buf() {
+                        Ok(buffer) => buffer,
+                        Err(error) => {
+                            let _ = done_sender.send(Data::Error(NetworkError::ResourceLoadError(
+                                error.to_string(),
+                            )));
+                            return;
+                        }
                     };
                     let mut buffer_len = buffer.len();
                     if let ResponseBody::Receiving(ref mut body) = *res_body.lock() {

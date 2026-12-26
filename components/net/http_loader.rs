@@ -872,7 +872,8 @@ fn obtain_response_setup_router_callback(
     let (body_chan, body_port) = match ipc::channel() {
         Ok((chan, port)) => (chan, port),
         Err(error) => {
-            log_request_body_stream_closed("create body channel", Some(&error));
+            // ipc_channel::ipc::channel returns io::Error (not IpcError), so log it directly.
+            log::warn!("Failed to create the request body channel: {error}");
             return Err(request_body_stream_closed_error("create body channel"));
         }
     };

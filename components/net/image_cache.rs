@@ -179,13 +179,11 @@ impl AllPendingLoads {
 
     fn remove(&mut self, key: &LoadKey) -> Option<PendingLoad> {
         self.loads.remove(key).inspect(|pending_load| {
-            self.url_to_load_key
-                .remove(&(
-                    pending_load.url.clone(),
-                    pending_load.load_origin.clone(),
-                    pending_load.cors_setting,
-                ))
-                .unwrap();
+            let _ = self.url_to_load_key.remove(&(
+                pending_load.url.clone(),
+                pending_load.load_origin.clone(),
+                pending_load.cors_setting,
+            ));
         })
     }
 
@@ -201,7 +199,22 @@ impl AllPendingLoads {
         {
             Occupied(url_entry) => {
                 let load_key = url_entry.get();
-                CacheResult::Hit(*load_key, self.loads.get_mut(load_key).unwrap())
+                if let Some(pending_load) = self.loads.get_mut(load_key) {
+                    CacheResult::Hit(*load_key, pending_load)
+                } else {
+                    // Stale url_to_load_key entry; fall through to recreate.
+                    let load_key = self.keygen.next();
+                    url_entry.insert(load_key);
+
+                    let pending_load = PendingLoad::new(url, origin, cors_status);
+                    match self.loads.entry(load_key) {
+                        Occupied(_) => unreachable!(),
+                        Vacant(load_entry) => {
+                            let mut_load = load_entry.insert(pending_load);
+                            CacheResult::Miss(Some((load_key, mut_load)))
+                        },
+                    }
+                }
             },
             Vacant(url_entry) => {
                 let load_key = self.keygen.next();
@@ -1125,11 +1138,13 @@ impl ImageCache for ImageCacheImpl {
                 tinyskia_requested_size.width() as f32 / natural_size.width() as f32,
                 tinyskia_requested_size.height() as f32 / natural_size.height() as f32,
             );
-            let mut pixmap = tiny_skia::Pixmap::new(
+            let mut pixmap = match tiny_skia::Pixmap::new(
                 tinyskia_requested_size.width(),
                 tinyskia_requested_size.height(),
-            )
-            .unwrap();
+            ) {
+                Some(pixmap) => pixmap,
+                None => return,
+            };
 
             // Some SVG documents, primarily ones created by fuzzers, can cause resvg to fail
             // assertions and panic. We catch any panics in `resvg::render` here so that we don't

@@ -181,8 +181,8 @@ impl<'dom> LayoutNode<'dom> for ServoLayoutNode<'dom> {
             return parent.style(context);
         }
         unsafe { self.dangerous_flat_tree_parent() }
-            .unwrap()
-            .style(context)
+            .map(|parent| parent.style(context))
+            .unwrap_or_else(|| Arc::new(ComputedValues::default()))
     }
 
     fn selected_style(&self, context: &SharedStyleContext) -> Arc<ComputedValues> {

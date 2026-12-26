@@ -1070,3 +1070,98 @@ pub unsafe extern "C" fn servo_builder_free(builder: *mut ServoBuilder) -> Servo
         ServoError::Ok
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::handle_registry::*;
+    use std::thread;
+
+    #[test]
+    fn handle_registry_concurrent_register_unregister() {
+        let handle: *const u8 = 0x1000 as *const u8;
+        let kind = HandleKind::Builder;
+
+        // Register from main thread
+        register(handle, kind);
+        assert!(is_live(handle, kind));
+        assert!(unregister(handle, kind));
+        assert!(!is_live(handle, kind));
+
+        // Double-unregister returns false
+        assert!(!unregister(handle, kind));
+    }
+
+    #[test]
+    fn handle_registry_different_kinds_are_isolated() {
+        let handle: *const u8 = 0x2000 as *const u8;
+        register(handle, HandleKind::Builder);
+        assert!(is_live(handle, HandleKind::Builder));
+        // Same address, different kind — not live
+        assert!(!is_live(handle, HandleKind::Servo));
+        assert!(unregister(handle, HandleKind::Builder));
+    }
+
+    #[test]
+    fn handle_registry_concurrent_access() {
+        let handle_base: usize = 0x10000;
+        let n_threads = 8;
+        let ops_per_thread = 100;
+
+        let handles: Vec<_> = (0..n_threads * ops_per_thread)
+            .map(|i| (handle_base + i as usize) as *const u8)
+            .collect();
+
+        let mut thread_handles = Vec::new();
+        for t in 0..n_threads {
+            let thread_handles_slice = handles[t * ops_per_thread..(t + 1) * ops_per_thread].to_vec();
+            thread_handles.push(thread::spawn(move || {
+                for (i, &h) in thread_handles_slice.iter().enumerate() {
+                    let kind = if i % 2 == 0 {
+                        HandleKind::Builder
+                    } else {
+                        HandleKind::Servo
+                    };
+                    register(h, kind);
+                    assert!(is_live(h, kind));
+                    // Other kind should not see this handle
+                    let other_kind = if i % 2 == 0 {
+                        HandleKind::Servo
+                    } else {
+                        HandleKind::Builder
+                    };
+                    assert!(!is_live(h, other_kind));
+                    assert!(unregister(h, kind));
+                    assert!(!is_live(h, kind));
+                }
+            }));
+        }
+
+        for th in thread_handles {
+            th.join().unwrap();
+        }
+
+        // All handles should be unregistered now
+        for &h in &handles {
+            assert!(!is_live(h, HandleKind::Builder));
+            assert!(!is_live(h, HandleKind::Servo));
+        }
+    }
+
+    #[test]
+    fn handle_registry_lock_poisoning_recovers() {
+        let handle: *const u8 = 0x3000 as *const u8;
+
+        // Simulate a poisoned lock by panicking while holding it
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let mut live = live_handles().lock().unwrap();
+            live.insert((handle as usize, HandleKind::Builder));
+            panic!("simulated panic while holding lock");
+        }));
+        assert!(result.is_err());
+
+        // After poisoning, operations should still work (fail-open)
+        assert!(is_live(handle, HandleKind::Builder));
+        assert!(unregister(handle, HandleKind::Builder));
+        assert!(!is_live(handle, HandleKind::Builder));
+    }
+}

@@ -41,6 +41,45 @@ use servo_delegate::{ServoDelegate, make_servo_delegate};
 
 static PANIC_HOOK_INSTALLED: Once = Once::new();
 
+/// Debug-only mode: after invoking an embedder callback, overwrite the temporary
+/// output buffer with a poison pattern (`0xDD`) so that a late read by the embedder
+/// (i.e. retaining a pointer past the callback's documented lifetime) is observable.
+///
+/// Enabled by setting `SERVO_POISON_CALLBACK_BUFFERS=1` in the environment before
+/// the first use, or via [`set_poison_callback_buffers`]. Intended for tests and
+/// debug builds only — it mutates memory the embedder may still hold, and must never
+/// be enabled in production.
+static POISON_CALLBACK_BUFFERS: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(std::env::var_os("SERVO_POISON_CALLBACK_BUFFERS")
+        .map(|v| matches!(v.to_str(), Some("1") | Some("true") | Some("yes")))
+        .unwrap_or(false));
+
+/// Enables or disables the temporary-buffer poisoning used to catch embedder
+/// contract violations (reading a callback's output buffer after the callback
+/// returns). Returns the previous state.
+///
+/// This is a debug/testing aid; it overwrites caller-visible memory and is not
+/// intended for production embedders.
+pub fn set_poison_callback_buffers(enabled: bool) -> bool {
+    POISON_CALLBACK_BUFFERS.swap(enabled, std::sync::atomic::Ordering::SeqCst)
+}
+
+/// Overwrites `len` bytes at `ptr` with `0xDD` when poisoning is enabled.
+///
+/// `ptr` must be valid for `len` bytes and owned by the engine (not borrowed by
+/// the embedder for longer than the callback). A null or zero-length pointer is
+/// a no-op.
+#[inline]
+pub fn poison_callback_buffer(ptr: *const c_char, len: usize) {
+    if !POISON_CALLBACK_BUFFERS.load(std::sync::atomic::Ordering::Relaxed) || ptr.is_null() || len == 0
+    {
+        return;
+    }
+    // SAFETY: the caller guarantees `ptr` points to `len` readable/writable bytes
+    // owned by the engine and not pinned by the embedder after this call.
+    unsafe { std::ptr::write_bytes(ptr.cast::<u8>(), 0xDD, len) };
+}
+
 /// Installs a panic hook at the FFI boundary that captures crash telemetry
 /// (panic message + backtrace) and logs it via the `log` crate.
 ///
@@ -1197,5 +1236,52 @@ mod tests {
         assert!(is_live(handle, HandleKind::Builder));
         assert!(unregister(handle, HandleKind::Builder));
         assert!(!is_live(handle, HandleKind::Builder));
+    }
+
+    #[test]
+    fn callback_buffer_poisoning_disabled_by_default() {
+        // Ensure the flag starts disabled for this test process (tests may run
+        // in parallel, so we don't assert the exact initial value, only that
+        // poisoning a buffer is a no-op when disabled).
+        let prev = set_poison_callback_buffers(false);
+        let mut buf = [b'A'; 16];
+        poison_callback_buffer(buf.as_ptr().cast(), buf.len());
+        assert_eq!(buf, [b'A'; 16], "buffer should be unchanged when disabled");
+        set_poison_callback_buffers(prev);
+    }
+
+    #[test]
+    fn callback_buffer_poisoning_overwrites_with_pattern() {
+        let prev = set_poison_callback_buffers(true);
+        let mut buf = b"visible data\0".to_vec();
+        poison_callback_buffer(buf.as_ptr().cast(), buf.len());
+        assert!(
+            buf.iter().all(|b| *b == 0xDD),
+            "buffer should be fully poisoned when enabled"
+        );
+        set_poison_callback_buffers(prev);
+    }
+
+    #[test]
+    fn callback_buffer_poisoning_noop_for_null_or_empty() {
+        let prev = set_poison_callback_buffers(true);
+        poison_callback_buffer(std::ptr::null(), 0);
+        poison_callback_buffer(std::ptr::null(), 16);
+        let empty: [u8; 0] = [];
+        poison_callback_buffer(empty.as_ptr().cast(), 0);
+        set_poison_callback_buffers(prev);
+    }
+
+    #[test]
+    fn callback_buffer_poisoning_toggling() {
+        assert!(!set_poison_callback_buffers(true));
+        assert!(set_poison_callback_buffers(false));
+        assert!(!set_poison_callback_buffers(true));
+        // restore default (env-driven or false)
+        set_poison_callback_buffers(
+            std::env::var_os("SERVO_POISON_CALLBACK_BUFFERS")
+                .map(|v| matches!(v.to_str(), Some("1") | Some("true") | Some("yes")))
+                .unwrap_or(false),
+        );
     }
 }

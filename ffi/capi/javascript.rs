@@ -9,7 +9,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use servo_api::{JSValue, WebView};
 
-use crate::{ServoError, ServoValue};
+use crate::{ServoError, ServoValue, poison_callback_buffer};
 
 /// A callback invoked when a JavaScript evaluation started by
 /// [`servo_webview_evaluate_javascript`] completes.
@@ -155,12 +155,16 @@ pub unsafe extern "C" fn servo_webview_evaluate_javascript(
                     // above. `json` is valid for the duration of the call and
                     // `error_message` is null as part of the contract.
                     unsafe { callback(json.as_ptr(), std::ptr::null(), user_data) };
+                    // Debug/testing: poison the temporary buffer so a late read by
+                    // the embedder is observable (HARDENING_PLAN.md §B.2).
+                    poison_callback_buffer(json.as_ptr(), json.as_bytes_with_nul().len());
                 },
                 Err(error) => {
                     let message = cstring_or_empty(format!("{error:?}"));
                     // SAFETY: As above, with `result_json` null as part of the
                     // contract.
                     unsafe { callback(std::ptr::null(), message.as_ptr(), user_data) };
+                    poison_callback_buffer(message.as_ptr(), message.as_bytes_with_nul().len());
                 },
             }
         };
@@ -250,6 +254,9 @@ pub unsafe extern "C" fn servo_webview_evaluate_javascript_v2(
                     // SAFETY: As above, with `result_value` null as part of the
                     // contract.
                     unsafe { callback(std::ptr::null_mut(), message.as_ptr(), user_data) };
+                    // Poison only the temporary error string; `result_value` is
+                    // embedder-owned and must not be touched.
+                    poison_callback_buffer(message.as_ptr(), message.as_bytes_with_nul().len());
                 },
             }
         };

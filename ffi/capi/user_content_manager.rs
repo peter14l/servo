@@ -110,9 +110,11 @@ pub unsafe extern "C" fn servo_user_script_create(
             }
         };
 
-        Box::into_raw(Box::new(ServoUserScript {
+        let ptr = Box::into_raw(Box::new(ServoUserScript {
             inner: Rc::new(UserScript::new(source, source_file)),
-        }))
+        }));
+        crate::handle_registry::register(ptr, crate::handle_registry::HandleKind::UserScript);
+        ptr
     })
 }
 
@@ -134,6 +136,12 @@ pub unsafe extern "C" fn servo_user_script_free(script: *mut ServoUserScript) ->
     ServoError::catch_ffi(|| {
         if script.is_null() {
             return ServoError::NullArgument;
+        }
+        if !crate::handle_registry::unregister(
+            script,
+            crate::handle_registry::HandleKind::UserScript,
+        ) {
+            return ServoError::InvalidArgument;
         }
         // SAFETY: The caller is assumed to uphold the safety requirements above.
         unsafe {
@@ -183,9 +191,11 @@ pub unsafe extern "C" fn servo_user_style_sheet_create(
             Err(_) => return std::ptr::null_mut(),
         };
 
-        Box::into_raw(Box::new(ServoUserStyleSheet {
+        let ptr = Box::into_raw(Box::new(ServoUserStyleSheet {
             inner: Rc::new(UserStyleSheet::new(source, url)),
-        }))
+        }));
+        crate::handle_registry::register(ptr, crate::handle_registry::HandleKind::UserStyleSheet);
+        ptr
     })
 }
 
@@ -209,6 +219,12 @@ pub unsafe extern "C" fn servo_user_style_sheet_free(
     ServoError::catch_ffi(|| {
         if stylesheet.is_null() {
             return ServoError::NullArgument;
+        }
+        if !crate::handle_registry::unregister(
+            stylesheet,
+            crate::handle_registry::HandleKind::UserStyleSheet,
+        ) {
+            return ServoError::InvalidArgument;
         }
         // SAFETY: The caller is assumed to uphold the safety requirements above.
         unsafe {
@@ -252,6 +268,10 @@ pub unsafe extern "C" fn servo_user_content_manager_add_script(
         ) {
             return ServoError::InvalidArgument;
         }
+        if !crate::handle_registry::is_live(script, crate::handle_registry::HandleKind::UserScript)
+        {
+            return ServoError::InvalidArgument;
+        }
         // SAFETY: The caller is assumed to uphold the safety requirements above.
         let user_content_manager = unsafe { &*user_content_manager };
         let script = unsafe { &*script };
@@ -288,6 +308,10 @@ pub unsafe extern "C" fn servo_user_content_manager_remove_script(
             user_content_manager,
             crate::handle_registry::HandleKind::UserContentManager,
         ) {
+            return ServoError::InvalidArgument;
+        }
+        if !crate::handle_registry::is_live(script, crate::handle_registry::HandleKind::UserScript)
+        {
             return ServoError::InvalidArgument;
         }
         // SAFETY: The caller is assumed to uphold the safety requirements above.
@@ -335,6 +359,12 @@ pub unsafe extern "C" fn servo_user_content_manager_add_style_sheet(
         ) {
             return ServoError::InvalidArgument;
         }
+        if !crate::handle_registry::is_live(
+            stylesheet,
+            crate::handle_registry::HandleKind::UserStyleSheet,
+        ) {
+            return ServoError::InvalidArgument;
+        }
         // SAFETY: The caller is assumed to uphold the safety requirements above.
         let user_content_manager = unsafe { &*user_content_manager };
         let stylesheet = unsafe { &*stylesheet };
@@ -374,6 +404,12 @@ pub unsafe extern "C" fn servo_user_content_manager_remove_style_sheet(
         if !crate::handle_registry::is_live(
             user_content_manager,
             crate::handle_registry::HandleKind::UserContentManager,
+        ) {
+            return ServoError::InvalidArgument;
+        }
+        if !crate::handle_registry::is_live(
+            stylesheet,
+            crate::handle_registry::HandleKind::UserStyleSheet,
         ) {
             return ServoError::InvalidArgument;
         }

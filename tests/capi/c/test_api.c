@@ -2206,6 +2206,68 @@ int test_capi_bool_options_invalid_arg_table(void)
     return 0;
 }
 
+/* Covers handle-registry validation for `ServoPreferences`, `ServoUserScript`,
+ * and `ServoUserStyleSheet`: rejects garbage handles, rejects double-free, and
+ * unregisters `ServoPreferences` when consumed by `servo_builder_set_preferences`. */
+int test_capi_preferences_and_ucm_handle_guards(void)
+{
+    ServoPreferences* garbage_prefs = (ServoPreferences*)(uintptr_t)0x1;
+    if (servo_preferences_set_devtools_server(garbage_prefs, true, 7000)
+            != SERVO_ERROR_INVALID_ARGUMENT
+        || servo_preferences_free(garbage_prefs) != SERVO_ERROR_INVALID_ARGUMENT) {
+        return 1;
+    }
+
+    ServoPreferences* prefs = servo_preferences_create();
+    if (prefs == NULL)
+        return 1;
+    if (servo_preferences_set_devtools_server(prefs, true, 7000) != SERVO_ERROR_OK) {
+        servo_preferences_free(prefs);
+        return 1;
+    }
+    ServoBuilder* builder = servo_builder_create();
+    if (builder == NULL) {
+        servo_preferences_free(prefs);
+        return 1;
+    }
+    if (servo_builder_set_preferences(builder, prefs) != SERVO_ERROR_OK) {
+        servo_builder_free(builder);
+        servo_preferences_free(prefs);
+        return 1;
+    }
+    /* `prefs` was consumed by `servo_builder_set_preferences`; freeing it again
+     * must be rejected cleanly with InvalidArgument instead of double-freeing. */
+    if (servo_preferences_free(prefs) != SERVO_ERROR_INVALID_ARGUMENT) {
+        servo_builder_free(builder);
+        return 1;
+    }
+    servo_builder_free(builder);
+
+    ServoUserScript* garbage_script = (ServoUserScript*)(uintptr_t)0x1;
+    if (servo_user_script_free(garbage_script) != SERVO_ERROR_INVALID_ARGUMENT)
+        return 1;
+    ServoUserScript* script = servo_user_script_create("console.log(1);", NULL);
+    if (script == NULL)
+        return 1;
+    if (servo_user_script_free(script) != SERVO_ERROR_OK
+        || servo_user_script_free(script) != SERVO_ERROR_INVALID_ARGUMENT) {
+        return 1;
+    }
+
+    ServoUserStyleSheet* garbage_sheet = (ServoUserStyleSheet*)(uintptr_t)0x1;
+    if (servo_user_style_sheet_free(garbage_sheet) != SERVO_ERROR_INVALID_ARGUMENT)
+        return 1;
+    ServoUserStyleSheet* sheet = servo_user_style_sheet_create("body{}", "about:blank");
+    if (sheet == NULL)
+        return 1;
+    if (servo_user_style_sheet_free(sheet) != SERVO_ERROR_OK
+        || servo_user_style_sheet_free(sheet) != SERVO_ERROR_INVALID_ARGUMENT) {
+        return 1;
+    }
+
+    return 0;
+}
+
 /* Covers the sandbox secure-default (S3.1): requesting a sandbox on a
  * platform/build that cannot create one must be refused with
  * InvalidArgument instead of silently leaving content unprotected. */
@@ -3420,6 +3482,7 @@ int run_c_api_tests(void)
     RUN_TEST(test_delegate_struct_size_validation);
     RUN_TEST(test_options_handle_validation);
     RUN_TEST(test_capi_bool_options_invalid_arg_table);
+    RUN_TEST(test_capi_preferences_and_ucm_handle_guards);
     RUN_TEST(test_options_sandbox_secure_default);
     RUN_TEST(test_proxy_config_struct_size_validation);
     RUN_TEST(test_cookie_filter_struct_size_validation);

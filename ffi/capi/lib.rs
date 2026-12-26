@@ -517,6 +517,12 @@ pub(crate) mod handle_registry {
         NetworkManager,
         /// A `ServoUserContentManager` handle.
         UserContentManager,
+        /// A `ServoPreferences` handle.
+        Preferences,
+        /// A `ServoUserScript` handle.
+        UserScript,
+        /// A `ServoUserStyleSheet` handle.
+        UserStyleSheet,
     }
 
     fn live_handles() -> &'static Mutex<HashSet<(usize, HandleKind)>> {
@@ -869,6 +875,18 @@ pub unsafe extern "C" fn servo_builder_set_preferences(
         }
         if preferences.is_null() {
             return ServoError::NullArgument;
+        }
+        if !crate::handle_registry::is_live(
+            preferences,
+            crate::handle_registry::HandleKind::Preferences,
+        ) {
+            return ServoError::InvalidArgument;
+        }
+        if !crate::handle_registry::unregister(
+            preferences,
+            crate::handle_registry::HandleKind::Preferences,
+        ) {
+            return ServoError::InvalidArgument;
         }
 
         // SAFETY: The caller is assumed to uphold the safety requirements

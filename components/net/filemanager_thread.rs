@@ -165,7 +165,7 @@ impl FileManager {
                     let embedder_control_msg = store
                         .select_files(control_id, file_picker_request, embedder)
                         .await;
-                    response_sender.send(embedder_control_msg).unwrap();
+                    let _ = response_sender.send(embedder_control_msg);
                 });
             },
             FileManagerThreadMsg::ReadFile(sender, id, origin) => {
@@ -222,7 +222,10 @@ impl FileManager {
                     return;
                 }
                 let length = {
-                    let buffer = reader.fill_buf().unwrap();
+                    let Ok(buffer) = reader.fill_buf() else {
+                        let _ = done_sender.send(Data::Error);
+                        return;
+                    };
                     let mut buffer_len = buffer.len();
                     if let ResponseBody::Receiving(ref mut body) = *res_body.lock() {
                         let offset = usize::min(

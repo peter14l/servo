@@ -869,7 +869,13 @@ fn obtain_response_setup_router_callback(
     sink: BodySink,
     fetch_terminated: UnboundedSender<bool>,
 ) -> Result<(), NetworkError> {
-    let (body_chan, body_port) = ipc::channel().unwrap();
+    let (body_chan, body_port) = match ipc::channel() {
+        Ok((chan, port)) => (chan, port),
+        Err(error) => {
+            log_request_body_stream_closed("create body channel", Some(&error));
+            return Err(request_body_stream_closed_error("create body channel"));
+        }
+    };
 
     {
         let mut lock = chunk_requester.lock();
@@ -906,7 +912,10 @@ fn obtain_response_setup_router_callback(
         body_port,
         Box::new(move |message| {
             info!("Received message");
-            let bytes = match message.unwrap() {
+            let Ok(message) = message else {
+                return;
+            };
+            let bytes = match message {
                 BodyChunkResponse::Chunk(bytes) => bytes,
                 BodyChunkResponse::Done => {
                     // Step 2.2.2. If fetchParams’s process request end-of-body is non-null,
@@ -1642,9 +1651,13 @@ async fn http_network_or_cache_fetch(
     // Step 8.15: If httpRequest’s header list does not contain `User-Agent`, then user agents
     // should append (`User-Agent`, default `User-Agent` value) to httpRequest’s header list.
     if !http_request.headers.contains_key(header::USER_AGENT) {
-        http_request
-            .headers
-            .typed_insert::<UserAgent>(context.user_agent.parse().unwrap());
+        if let Ok(user_agent) = context.user_agent.parse::<UserAgent>() {
+            http_request
+                .headers
+                .typed_insert::<UserAgent>(user_agent);
+        } else {
+            log::warn!("Invalid User-Agent string: {}", context.user_agent);
+        }
     }
 
     // Private search: this is the last point at which the default User-Agent is

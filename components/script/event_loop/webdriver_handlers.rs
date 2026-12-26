@@ -131,7 +131,11 @@ fn is_disabled(element: &Element) -> bool {
                 if node.is::<HTMLOptGroupElement>() || node.is::<HTMLSelectElement>() {
                     // Step 1.1.1. If `ancestor` is an optgroup element or `ancestor` is a select element,
                     // and `ancestor` is actually disabled, return true.
-                    node.downcast::<Element>().unwrap().is_actually_disabled()
+                    if let Some(element) = node.downcast::<Element>() {
+                        element.is_actually_disabled()
+                    } else {
+                        false
+                    }
                 } else {
                     false
                 }

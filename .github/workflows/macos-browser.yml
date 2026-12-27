@@ -7,6 +7,10 @@ on:
 jobs:
   build:
     runs-on: macos-15
+    env:
+      LIB_LIBRARY_PATH: ${{ github.workspace }}/servo-capi-install/lib
+      DYLD_LIBRARY_PATH: ${{ github.workspace }}/servo-capi-install/lib
+      LIBRARY_PATH: ${{ github.workspace }}/servo-capi-install/lib
     steps:
       - uses: actions/checkout@v4
       - name: Install cargo-c

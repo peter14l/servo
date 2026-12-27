@@ -2318,6 +2318,36 @@ fn test_metadata_cross_origin_isolated() {
 }
 
 #[test]
+fn test_is_corp_blocked() {
+    use net::http_loader::is_corp_blocked;
+
+    assert!(!is_corp_blocked(
+        "same-origin",
+        Some("example.com"),
+        Some("example.com"),
+        false,
+    ));
+    assert!(is_corp_blocked(
+        "same-origin",
+        Some("a.example.com"),
+        Some("b.example.com"),
+        false,
+    ));
+    assert!(!is_corp_blocked(
+        "cross-origin",
+        Some("a.example.com"),
+        Some("b.example.com"),
+        true,
+    ));
+    assert!(is_corp_blocked(
+        "",
+        Some("a.example.com"),
+        Some("b.example.com"),
+        true,
+    ));
+}
+
+#[test]
 fn test_parse_corp_and_coep_headers() {
     use net::http_loader::{parse_coep_require_corp, parse_corp_header};
     use net_traits::{FetchMetadata, ResourceFetchTiming, ResourceTimingType};

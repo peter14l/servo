@@ -3374,3 +3374,21 @@ pub fn parse_coep_require_corp(headers: &http::HeaderMap) -> bool {
     let token = raw.split(';').next().unwrap_or("").trim();
     matches!(token, "require-corp" | "credentialless")
 }
+
+/// Evaluates whether a response with `Cross-Origin-Resource-Policy` must be blocked
+/// under `COEP: require-corp` or explicit `same-origin` policy.
+pub fn is_corp_blocked(
+    corp_policy: &str,
+    request_origin_host: Option<&str>,
+    response_origin_host: Option<&str>,
+    is_coep_require_corp: bool,
+) -> bool {
+    let same_origin =
+        request_origin_host.is_some() && request_origin_host == response_origin_host;
+    match corp_policy {
+        "same-origin" => !same_origin,
+        "cross-origin" => false,
+        "same-site" => !same_origin,
+        _ => is_coep_require_corp && !same_origin,
+    }
+}

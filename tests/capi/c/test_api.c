@@ -2548,6 +2548,23 @@ int test_capi_dict_and_list_null_garbage_guards(void)
     return 0;
 }
 
+int test_capi_builder_and_context_invalid_args(void)
+{
+    ServoRequestContext* garbage_ctx = (ServoRequestContext*)(uintptr_t)0x1;
+    if (servo_request_context_set_cache_path(NULL, "/tmp") != SERVO_ERROR_NULL_ARGUMENT
+        || servo_request_context_set_cookie_path(NULL, "/tmp") != SERVO_ERROR_NULL_ARGUMENT
+        || servo_request_context_set_accept_language(NULL, "en-US") != SERVO_ERROR_NULL_ARGUMENT
+        || servo_request_context_set_cache_path(garbage_ctx, "/tmp")
+            != SERVO_ERROR_INVALID_ARGUMENT
+        || servo_request_context_set_cookie_path(garbage_ctx, "/tmp")
+            != SERVO_ERROR_INVALID_ARGUMENT
+        || servo_request_context_set_accept_language(garbage_ctx, "en-US")
+            != SERVO_ERROR_INVALID_ARGUMENT) {
+        return 1;
+    }
+    return 0;
+}
+
 int test_capi_soak_handle_lifecycle(void)
 {
     for (int i = 0; i < 2000; i++) {
@@ -3806,6 +3823,7 @@ int run_c_api_tests(void)
     RUN_TEST(test_capi_error_codes_unique);
     RUN_TEST(test_capi_value_roundtrip_and_type_guards);
     RUN_TEST(test_capi_dict_and_list_null_garbage_guards);
+    RUN_TEST(test_capi_builder_and_context_invalid_args);
     RUN_TEST(test_capi_soak_handle_lifecycle);
     RUN_TEST(test_options_sandbox_secure_default);
     RUN_TEST(test_proxy_config_struct_size_validation);

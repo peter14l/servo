@@ -2289,3 +2289,42 @@ fn test_should_block_nosniff_script_or_style() {
         true
     ));
 }
+
+#[test]
+fn test_parse_corp_and_coep_headers() {
+    use net::http_loader::{parse_coep_require_corp, parse_corp_header};
+
+    let mut headers = http::HeaderMap::new();
+    assert_eq!(parse_corp_header(&headers), "");
+    assert!(!parse_coep_require_corp(&headers));
+
+    headers.insert(
+        "cross-origin-resource-policy",
+        HeaderValue::from_static("same-origin"),
+    );
+    assert_eq!(parse_corp_header(&headers), "same-origin");
+
+    headers.insert(
+        "cross-origin-resource-policy",
+        HeaderValue::from_static("same-site"),
+    );
+    assert_eq!(parse_corp_header(&headers), "same-site");
+
+    headers.insert(
+        "cross-origin-resource-policy",
+        HeaderValue::from_static("invalid"),
+    );
+    assert_eq!(parse_corp_header(&headers), "");
+
+    headers.insert(
+        "cross-origin-embedder-policy",
+        HeaderValue::from_static("require-corp; report-to=\"default\""),
+    );
+    assert!(parse_coep_require_corp(&headers));
+
+    headers.insert(
+        "cross-origin-embedder-policy",
+        HeaderValue::from_static("unsafe-none"),
+    );
+    assert!(!parse_coep_require_corp(&headers));
+}

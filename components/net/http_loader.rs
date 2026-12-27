@@ -3339,3 +3339,33 @@ pub fn should_block_nosniff_script_or_style(
     }
     false
 }
+
+/// Parses `Cross-Origin-Resource-Policy` (`same-origin`, `same-site`, `cross-origin`).
+/// <https://fetch.spec.whatwg.org/#cross-origin-resource-policy-header>
+pub fn parse_corp_header(headers: &http::HeaderMap) -> &'static str {
+    let Some(value) = headers.get("cross-origin-resource-policy") else {
+        return "";
+    };
+    let Ok(raw) = value.to_str() else {
+        return "";
+    };
+    match raw.trim() {
+        "same-origin" => "same-origin",
+        "same-site" => "same-site",
+        "cross-origin" => "cross-origin",
+        _ => "",
+    }
+}
+
+/// Returns `true` if `Cross-Origin-Embedder-Policy` is `require-corp` or `credentialless`.
+/// <https://html.spec.whatwg.org/multipage/#obtain-an-embedder-policy>
+pub fn parse_coep_require_corp(headers: &http::HeaderMap) -> bool {
+    let Some(value) = headers.get("cross-origin-embedder-policy") else {
+        return false;
+    };
+    let Ok(raw) = value.to_str() else {
+        return false;
+    };
+    let token = raw.split(';').next().unwrap_or("").trim();
+    matches!(token, "require-corp" | "credentialless")
+}

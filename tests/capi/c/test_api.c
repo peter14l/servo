@@ -2551,7 +2551,7 @@ int test_capi_soak_handle_lifecycle(void)
         servo_value_set_bool(v_bool, (i % 2) == 0);
         servo_dictionary_set_key(dict, "iter", v_int);
         servo_dictionary_set_key(dict, "tag", v_str);
-        servo_list_append(list, v_bool);
+        servo_list_set_value(list, 0, v_bool);
         servo_dictionary_free(dict);
         servo_list_free(list);
         servo_value_free(v_int);

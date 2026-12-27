@@ -2439,6 +2439,35 @@ int test_capi_null_free_table(void)
     return 0;
 }
 
+int test_capi_options_string_and_prefs_invalid_args(void)
+{
+    ServoOptions* garbage_opts = (ServoOptions*)(uintptr_t)0x1;
+    ServoPreferences* garbage_prefs = (ServoPreferences*)(uintptr_t)0x1;
+
+    if (servo_options_set_certificate_path(NULL, "/tmp/cert.pem") != SERVO_ERROR_NULL_ARGUMENT
+        || servo_options_set_shaders_path(NULL, "/tmp/shaders") != SERVO_ERROR_NULL_ARGUMENT
+        || servo_options_set_config_dir(NULL, "/tmp/cfg") != SERVO_ERROR_NULL_ARGUMENT
+        || servo_options_set_certificate_path(garbage_opts, "/tmp/cert.pem")
+            != SERVO_ERROR_INVALID_ARGUMENT
+        || servo_options_set_shaders_path(garbage_opts, "/tmp/shaders")
+            != SERVO_ERROR_INVALID_ARGUMENT
+        || servo_options_set_config_dir(garbage_opts, "/tmp/cfg") != SERVO_ERROR_INVALID_ARGUMENT) {
+        return 1;
+    }
+
+    if (servo_preferences_set_bool(NULL, "dom.test", true) != SERVO_ERROR_NULL_ARGUMENT
+        || servo_preferences_set_i64(NULL, "dom.test", 1) != SERVO_ERROR_NULL_ARGUMENT
+        || servo_preferences_set_u64(NULL, "dom.test", 1) != SERVO_ERROR_NULL_ARGUMENT
+        || servo_preferences_set_bool(garbage_prefs, "dom.test", true)
+            != SERVO_ERROR_INVALID_ARGUMENT
+        || servo_preferences_set_i64(garbage_prefs, "dom.test", 1) != SERVO_ERROR_INVALID_ARGUMENT
+        || servo_preferences_set_u64(garbage_prefs, "dom.test", 1)
+            != SERVO_ERROR_INVALID_ARGUMENT) {
+        return 1;
+    }
+    return 0;
+}
+
 int test_capi_soak_handle_lifecycle(void)
 {
     for (int i = 0; i < 2000; i++) {
@@ -3692,6 +3721,7 @@ int run_c_api_tests(void)
     RUN_TEST(test_capi_error_enum_and_struct_sizes);
     RUN_TEST(test_capi_ucm_null_and_garbage_args);
     RUN_TEST(test_capi_null_free_table);
+    RUN_TEST(test_capi_options_string_and_prefs_invalid_args);
     RUN_TEST(test_capi_soak_handle_lifecycle);
     RUN_TEST(test_options_sandbox_secure_default);
     RUN_TEST(test_proxy_config_struct_size_validation);

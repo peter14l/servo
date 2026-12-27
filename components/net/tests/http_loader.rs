@@ -2217,3 +2217,29 @@ fn test_is_nosniff_header() {
     headers.insert("x-content-type-options", HeaderValue::from_static("other"));
     assert!(!is_nosniff_header(&headers));
 }
+
+#[test]
+fn test_parse_coop_same_origin() {
+    use net::http_loader::parse_coop_same_origin;
+
+    let mut headers = http::HeaderMap::new();
+    assert!(!parse_coop_same_origin(&headers));
+
+    headers.insert(
+        "cross-origin-opener-policy",
+        HeaderValue::from_static("same-origin"),
+    );
+    assert!(parse_coop_same_origin(&headers));
+
+    headers.insert(
+        "Cross-Origin-Opener-Policy",
+        HeaderValue::from_static("same-origin; report-to=\"default\""),
+    );
+    assert!(parse_coop_same_origin(&headers));
+
+    headers.insert(
+        "cross-origin-opener-policy",
+        HeaderValue::from_static("same-origin-allow-popups"),
+    );
+    assert!(!parse_coop_same_origin(&headers));
+}

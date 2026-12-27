@@ -3285,3 +3285,16 @@ pub fn is_nosniff_header(headers: &http::HeaderMap) -> bool {
     };
     raw.split(',').next().unwrap_or("").trim().eq_ignore_ascii_case("nosniff")
 }
+
+/// Returns `true` if `Cross-Origin-Opener-Policy` specifies `same-origin`.
+/// <https://html.spec.whatwg.org/multipage/#obtain-coop>
+pub fn parse_coop_same_origin(headers: &http::HeaderMap) -> bool {
+    let Some(value) = headers.get("cross-origin-opener-policy") else {
+        return false;
+    };
+    let Ok(raw) = value.to_str() else {
+        return false;
+    };
+    let token = raw.split(';').next().unwrap_or("").trim();
+    token == "same-origin"
+}

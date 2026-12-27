@@ -76,3 +76,9 @@ name = "fuzz_origin_agent_cluster"
 path = "fuzz_targets/fuzz_origin_agent_cluster.rs"
 test = false
 doc = false
+
+[[bin]]
+name = "fuzz_nosniff_and_coop"
+path = "fuzz_targets/fuzz_nosniff_and_coop.rs"
+test = false
+doc = false

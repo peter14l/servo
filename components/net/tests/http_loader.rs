@@ -2306,6 +2306,8 @@ fn test_should_block_nosniff_script_or_style() {
 
 #[test]
 fn test_metadata_cross_origin_isolated() {
+    use net_traits::Metadata;
+
     let url = ServoUrl::parse("https://example.com/").unwrap();
     let mut metadata = Metadata::default(url);
     assert!(!metadata.is_cross_origin_isolated());

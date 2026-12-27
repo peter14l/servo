@@ -3383,8 +3383,7 @@ pub fn is_corp_blocked(
     response_origin_host: Option<&str>,
     is_coep_require_corp: bool,
 ) -> bool {
-    let same_origin =
-        request_origin_host.is_some() && request_origin_host == response_origin_host;
+    let same_origin = request_origin_host.is_some() && request_origin_host == response_origin_host;
     match corp_policy {
         "same-origin" => !same_origin,
         "cross-origin" => false,

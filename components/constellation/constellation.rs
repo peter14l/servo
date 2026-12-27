@@ -918,6 +918,19 @@ where
             .upgrade()
     }
 
+    /// Returns `true` when a child pipeline's `EventLoop` differs from its parent
+    /// pipeline's `EventLoop` (i.e. an out-of-process / isolated iframe).
+    #[allow(dead_code)]
+    fn is_cross_process_iframe(
+        &self,
+        parent_pipeline_id: Option<PipelineId>,
+        child_event_loop: &Rc<EventLoop>,
+    ) -> bool {
+        parent_pipeline_id
+            .and_then(|id| self.pipelines.get(&id))
+            .is_some_and(|parent| !Rc::ptr_eq(&parent.event_loop, child_event_loop))
+    }
+
     fn get_or_create_event_loop_for_new_pipeline(
         &mut self,
         webview_id: WebViewId,
@@ -6458,6 +6471,22 @@ mod tests {
         assert_ne!(
             isolation_host_for_url(&a, false, true, false),
             isolation_host_for_url(&b, false, true, false)
+        );
+    }
+
+    #[test]
+    fn test_cross_origin_iframe_isolation_hosts() {
+        let parent = ServoUrl::parse("https://app.example.com/").unwrap();
+        let same_origin_frame = ServoUrl::parse("https://app.example.com/widget").unwrap();
+        let cross_origin_frame = ServoUrl::parse("https://ads.example.com/frame").unwrap();
+
+        assert_eq!(
+            isolation_host_for_url(&parent, false, true, false),
+            isolation_host_for_url(&same_origin_frame, false, true, false)
+        );
+        assert_ne!(
+            isolation_host_for_url(&parent, false, true, false),
+            isolation_host_for_url(&cross_origin_frame, false, true, false)
         );
     }
 }

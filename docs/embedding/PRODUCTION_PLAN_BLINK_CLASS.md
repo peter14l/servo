@@ -66,7 +66,7 @@ Servo is currently a prototype engine (README) and is **not** production ready b
 **Priority:** High  
 **Changes**
 - Added `ci-scripts-tests` job in `.github/workflows/ci.yml` to run WPT evidence/pass-rate/scope unit tests (`etc/ci/tests/`).
-- Added rapid handle-churn stress test (`test_capi_rapid_handle_churn`) and `ServoPreferences`/`ServoUserScript`/`ServoUserStyleSheet` handle-registry guards (`tests/capi/c/test_api.c`).
+- Added rapid handle-churn, soak (`test_capi_soak_handle_lifecycle`), version/platform contract, and invalid-arg/handle-registry guard tests (`tests/capi/c/test_api.c`), plus Windows `org.servo.content` AppContainer profile helper (`components/servo/servo.rs`) and `ios-spike.yml` (`aarch64-apple-ios` check).
 - Remaining: top-site/app corpus CI smoke, WPT suite threshold gating, and 24h soak/leak/perf budgets.
 
 **Verification**

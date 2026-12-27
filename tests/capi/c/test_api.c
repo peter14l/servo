@@ -2369,6 +2369,57 @@ int test_capi_rapid_handle_churn(void)
     return 0;
 }
 
+int test_capi_site_data_and_value_invalid_args(void)
+{
+    ServoSiteDataManager* garbage_mgr = (ServoSiteDataManager*)(uintptr_t)0x1;
+    if (servo_site_data_manager_free(garbage_mgr) != SERVO_ERROR_INVALID_ARGUMENT)
+        return 1;
+    if (servo_site_data_manager_free(NULL) != SERVO_ERROR_NULL_ARGUMENT)
+        return 1;
+
+    ServoValue* garbage_val = (ServoValue*)(uintptr_t)0x1;
+    ServoDictionaryValue* garbage_dict = (ServoDictionaryValue*)(uintptr_t)0x1;
+    ServoListValue* garbage_list = (ServoListValue*)(uintptr_t)0x1;
+    if (servo_value_free(garbage_val) != SERVO_ERROR_INVALID_ARGUMENT
+        || servo_dictionary_free(garbage_dict) != SERVO_ERROR_INVALID_ARGUMENT
+        || servo_list_free(garbage_list) != SERVO_ERROR_INVALID_ARGUMENT) {
+        return 1;
+    }
+
+    return 0;
+}
+
+int test_capi_soak_handle_lifecycle(void)
+{
+    for (int i = 0; i < 2000; i++) {
+        ServoDictionaryValue* dict = servo_dictionary_create();
+        ServoListValue* list = servo_list_create();
+        ServoValue* v_int = servo_value_create();
+        ServoValue* v_str = servo_value_create();
+        ServoValue* v_bool = servo_value_create();
+        if (!dict || !list || !v_int || !v_str || !v_bool) {
+            servo_dictionary_free(dict);
+            servo_list_free(list);
+            servo_value_free(v_int);
+            servo_value_free(v_str);
+            servo_value_free(v_bool);
+            return 1;
+        }
+        servo_value_set_int(v_int, i);
+        servo_value_set_string(v_str, "servo-soak");
+        servo_value_set_bool(v_bool, (i % 2) == 0);
+        servo_dictionary_set_key(dict, "iter", v_int);
+        servo_dictionary_set_key(dict, "tag", v_str);
+        servo_list_append(list, v_bool);
+        servo_dictionary_free(dict);
+        servo_list_free(list);
+        servo_value_free(v_int);
+        servo_value_free(v_str);
+        servo_value_free(v_bool);
+    }
+    return 0;
+}
+
 /* Covers the sandbox secure-default (S3.1): requesting a sandbox on a
  * platform/build that cannot create one must be refused with
  * InvalidArgument instead of silently leaving content unprotected. */
@@ -3587,6 +3638,8 @@ int run_c_api_tests(void)
     RUN_TEST(test_capi_webview_and_builder_handle_guards);
     RUN_TEST(test_capi_version_and_platform_contract);
     RUN_TEST(test_capi_rapid_handle_churn);
+    RUN_TEST(test_capi_site_data_and_value_invalid_args);
+    RUN_TEST(test_capi_soak_handle_lifecycle);
     RUN_TEST(test_options_sandbox_secure_default);
     RUN_TEST(test_proxy_config_struct_size_validation);
     RUN_TEST(test_cookie_filter_struct_size_validation);

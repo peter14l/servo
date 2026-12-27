@@ -1,10 +1,9 @@
 import AppKit
 
-@main
-struct ServoBrowserApp {
-    static func main() {
-        let app = NSApplication.shared
-        app.setActivationPolicy(.regular)
-        app.run()
-    }
-}
+let app = NSApplication.shared
+app.setActivationPolicy(.regular)
+
+let wc = BrowserWindowController()
+wc.showWindow(nil)
+
+app.activate()

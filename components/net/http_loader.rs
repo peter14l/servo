@@ -2553,6 +2553,8 @@ async fn http_network_fetch(
     );
     response.headers = response_stream.headers().clone();
     response.origin_agent_cluster = parse_origin_agent_cluster_header(&response.headers);
+    response.coop_same_origin = parse_coop_same_origin(&response.headers);
+    response.nosniff = is_nosniff_header(&response.headers);
     response.referrer = request.referrer.to_url().cloned();
     response.referrer_policy = request.referrer_policy;
 

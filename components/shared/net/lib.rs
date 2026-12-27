@@ -1334,6 +1334,10 @@ pub struct Metadata {
     pub tls_security_info: Option<TlsSecurityInfo>,
     /// True if the response included `Origin-Agent-Cluster: ?1`.
     pub origin_agent_cluster: bool,
+    /// True if the response included `Cross-Origin-Opener-Policy: same-origin`.
+    pub coop_same_origin: bool,
+    /// True if the response included `X-Content-Type-Options: nosniff`.
+    pub nosniff: bool,
 }
 
 impl Metadata {
@@ -1352,6 +1356,8 @@ impl Metadata {
             redirected: false,
             tls_security_info: None,
             origin_agent_cluster: false,
+            coop_same_origin: false,
+            nosniff: false,
         }
     }
 

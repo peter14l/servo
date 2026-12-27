@@ -2242,4 +2242,14 @@ fn test_parse_coop_same_origin() {
         HeaderValue::from_static("same-origin-allow-popups"),
     );
     assert!(!parse_coop_same_origin(&headers));
+
+    let url = ServoUrl::parse("https://example.com/").unwrap();
+    let mut response = Response::new(url, ResourceFetchTiming::new(ResourceTimingType::Navigation));
+    response.coop_same_origin = true;
+    response.nosniff = true;
+    let FetchMetadata::Unfiltered(metadata) = response.metadata().unwrap() else {
+        panic!("expected unfiltered metadata");
+    };
+    assert!(metadata.coop_same_origin);
+    assert!(metadata.nosniff);
 }

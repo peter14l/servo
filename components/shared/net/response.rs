@@ -136,6 +136,10 @@ pub struct Response {
     pub request_includes_credentials: bool,
     /// True if the response included `Origin-Agent-Cluster: ?1`.
     pub origin_agent_cluster: bool,
+    /// True if the response included `Cross-Origin-Opener-Policy: same-origin`.
+    pub coop_same_origin: bool,
+    /// True if the response included `X-Content-Type-Options: nosniff`.
+    pub nosniff: bool,
 }
 
 impl Response {
@@ -162,6 +166,8 @@ impl Response {
             request_includes_credentials: true,
             redirect_taint: Default::default(),
             origin_agent_cluster: false,
+            coop_same_origin: false,
+            nosniff: false,
         }
     }
 
@@ -197,6 +203,8 @@ impl Response {
             request_includes_credentials: true,
             redirect_taint: Default::default(),
             origin_agent_cluster: false,
+            coop_same_origin: false,
+            nosniff: false,
         }
     }
 
@@ -349,6 +357,8 @@ impl Response {
                 .tls_security_info
                 .clone_from(&response.tls_security_info);
             metadata.origin_agent_cluster = response.origin_agent_cluster;
+            metadata.coop_same_origin = response.coop_same_origin;
+            metadata.nosniff = response.nosniff;
             metadata
         }
 

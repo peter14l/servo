@@ -77,10 +77,10 @@ impl OfflineAudioContext {
         length: u32,
         sample_rate: f32,
     ) -> Fallible<DomRoot<OfflineAudioContext>> {
-        if channel_count > MAX_CHANNEL_COUNT
-            || channel_count == 0
-            || length == 0
-            || !(MIN_SAMPLE_RATE..=MAX_SAMPLE_RATE).contains(&sample_rate)
+        if channel_count > MAX_CHANNEL_COUNT ||
+            channel_count == 0 ||
+            length == 0 ||
+            !(MIN_SAMPLE_RATE..=MAX_SAMPLE_RATE).contains(&sample_rate)
         {
             return Err(Error::NotSupported(None));
         }
@@ -190,17 +190,18 @@ impl OfflineAudioContextMethods<crate::DomTypeHolder> for OfflineAudioContext {
                         *this.context.SampleRate(),
                         Some(processed_audio.as_slice()),
                     );
+                    #[cfg_attr(crown, allow(crown::unrooted_must_root))]
                     let promise = match (*this
-                            .pending_rendering_promise
-                            .safe_borrow_mut(cx.no_gc()))
-                            .take()
-                        {
-                            Some(promise) => promise.root(cx),
-                            None => {
-                                warn!("Pending rendering promise already taken");
-                                return;
-                            }
-                        };
+                        .pending_rendering_promise
+                        .safe_borrow_mut(cx.no_gc()))
+                        .take()
+                    {
+                        Some(promise) => promise.root(cx),
+                        None => {
+                            warn!("Pending rendering promise already taken");
+                            return;
+                        },
+                    };
                     promise.resolve_native(cx, &buffer);
                     let global = &this.global();
                     let window = global.as_window();

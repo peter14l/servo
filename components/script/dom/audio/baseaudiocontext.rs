@@ -325,8 +325,8 @@ impl BaseAudioContextMethods<crate::DomTypeHolder> for BaseAudioContext {
             .audio_context_impl
             .lock()
             .unwrap_or_else(|e| e.into_inner())
-            .state()
-            == ProcessingState::Closed
+            .state() ==
+            ProcessingState::Closed
         {
             promise.reject_error(cx, Error::InvalidState(None));
             return promise;
@@ -506,10 +506,10 @@ impl BaseAudioContextMethods<crate::DomTypeHolder> for BaseAudioContext {
         length: u32,
         sample_rate: Finite<f32>,
     ) -> Fallible<DomRoot<AudioBuffer>> {
-        if number_of_channels == 0
-            || number_of_channels > MAX_CHANNEL_COUNT
-            || length == 0
-            || *sample_rate <= 0.
+        if number_of_channels == 0 ||
+            number_of_channels > MAX_CHANNEL_COUNT ||
+            length == 0 ||
+            *sample_rate <= 0.
         {
             return Err(Error::NotSupported(None));
         }

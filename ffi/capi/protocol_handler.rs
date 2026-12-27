@@ -690,10 +690,11 @@ pub unsafe extern "C" fn servo_web_resource_load_free(
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use std::sync::atomic::{AtomicUsize, Ordering};
     use std::sync::{Arc, Mutex};
     use std::thread;
+
+    use super::*;
 
     /// B.3: the embedder callback and `user_data` must be safe to use
     /// concurrently (the C API contract for `servo_builder_register_protocol_handler`:

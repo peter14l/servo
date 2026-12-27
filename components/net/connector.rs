@@ -712,11 +712,13 @@ pub fn create_http_client(tls_config: TlsConfig) -> ServoClient {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use std::cell::Cell;
+
     use rustls::SignatureScheme;
     use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified};
     use rustls_pki_types::UnixTime;
-    use std::cell::Cell;
+
+    use super::*;
 
     struct MockVerifier {
         result: Cell<Result<ServerCertVerified, rustls::Error>>,

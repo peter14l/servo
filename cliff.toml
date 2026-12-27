@@ -31,27 +31,27 @@ trim_end = true
 
 [commit.parsers]
 message = [
-  { pattern = '^(?P<type>fix)(?:\((?P<scope>.+?))?!: (?P<message>.+)$', group = "fixes" },
-  { pattern = '^(?P<type>feat)(?:\((?P<scope>.+?))?!: (?P<message>.+)$', group = "features" },
-  { pattern = '^(?P<type>docs)(?:\((?P<scope>.+?))?!: (?P<message>.+)$', group = "documentation" },
-  { pattern = '^(?P<type>test)(?:\((?P<scope>.+?))?!: (?P<message>.+)$', group = "testing" },
-  { pattern = '^(?P<type>refactor)(?:\((?P<scope>.+?))?!: (?P<message>.+)$', group = "refactoring" },
-  { pattern = '^(?P<type>perf)(?:\((?P<scope>.+?))?!: (?P<message>.+)$', group = "performance" },
-  { pattern = '^(?P<type>security)(?:\((?P<scope>.+?))?!: (?P<message>.+)$', group = "security", breaking = true },
+    { pattern = '^(?P<type>fix)(?:\((?P<scope>.+?))?!: (?P<message>.+)$', group = "fixes" },
+    { pattern = '^(?P<type>feat)(?:\((?P<scope>.+?))?!: (?P<message>.+)$', group = "features" },
+    { pattern = '^(?P<type>docs)(?:\((?P<scope>.+?))?!: (?P<message>.+)$', group = "documentation" },
+    { pattern = '^(?P<type>test)(?:\((?P<scope>.+?))?!: (?P<message>.+)$', group = "testing" },
+    { pattern = '^(?P<type>refactor)(?:\((?P<scope>.+?))?!: (?P<message>.+)$', group = "refactoring" },
+    { pattern = '^(?P<type>perf)(?:\((?P<scope>.+?))?!: (?P<message>.+)$', group = "performance" },
+    { pattern = '^(?P<type>security)(?:\((?P<scope>.+?))?!: (?P<message>.+)$', group = "security", breaking = true },
 ]
 
 [commit.preprocessors]
 message = [
-  { pattern = '\(#\d+\)$', replace_with = "" },
+    { pattern = '\(#\d+\)$', replace_with = "" },
 ]
 
 [transform]
 group = [
-  { pattern = "^(fix|fixes)$", value = "bug fixes" },
-  { pattern = "^(feat|features)$", value = "features" },
-  { pattern = "^(security)$", value = "security fixes" },
-  { pattern = "^(docs|documentation)$", value = "documentation" },
-  { pattern = "^(test|testing)$", value = "testing" },
-  { pattern = "^(refactor|refactoring)$", value = "refactoring" },
-  { pattern = "^(perf|performance)$", value = "performance" },
+    { pattern = "^(fix|fixes)$", value = "bug fixes" },
+    { pattern = "^(feat|features)$", value = "features" },
+    { pattern = "^(security)$", value = "security fixes" },
+    { pattern = "^(docs|documentation)$", value = "documentation" },
+    { pattern = "^(test|testing)$", value = "testing" },
+    { pattern = "^(refactor|refactoring)$", value = "refactoring" },
+    { pattern = "^(perf|performance)$", value = "performance" },
 ]

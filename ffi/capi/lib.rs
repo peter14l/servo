@@ -74,9 +74,9 @@ pub fn set_poison_callback_buffers(enabled: bool) -> bool {
 /// a no-op.
 #[inline]
 pub fn poison_callback_buffer(ptr: *const c_char, len: usize) {
-    if !POISON_CALLBACK_BUFFERS.load(std::sync::atomic::Ordering::Relaxed)
-        || ptr.is_null()
-        || len == 0
+    if !POISON_CALLBACK_BUFFERS.load(std::sync::atomic::Ordering::Relaxed) ||
+        ptr.is_null() ||
+        len == 0
     {
         return;
     }
@@ -695,8 +695,8 @@ pub extern "C" fn servo_capi_is_multiprocess_enabled() -> bool {
 /// This predicate mirrors the platforms where a true sandbox profile is activated.
 #[unsafe(no_mangle)]
 pub extern "C" fn servo_capi_is_sandboxing_supported() -> bool {
-    cfg!(feature = "multiprocess")
-        && cfg!(not(any(
+    cfg!(feature = "multiprocess") &&
+        cfg!(not(any(
             target_os = "windows",
             target_os = "ios",
             target_os = "android",
@@ -1174,8 +1174,9 @@ pub unsafe extern "C" fn servo_builder_free(builder: *mut ServoBuilder) -> Servo
 
 #[cfg(test)]
 mod tests {
-    use super::handle_registry::*;
     use std::thread;
+
+    use super::handle_registry::*;
 
     #[test]
     fn handle_registry_concurrent_register_unregister() {

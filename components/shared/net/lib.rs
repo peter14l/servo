@@ -1338,6 +1338,8 @@ pub struct Metadata {
     pub coop_same_origin: bool,
     /// True if the response included `X-Content-Type-Options: nosniff`.
     pub nosniff: bool,
+    /// True if the response included `Cross-Origin-Embedder-Policy: require-corp` or `credentialless`.
+    pub coep_require_corp: bool,
 }
 
 impl Metadata {
@@ -1358,6 +1360,7 @@ impl Metadata {
             origin_agent_cluster: false,
             coop_same_origin: false,
             nosniff: false,
+            coep_require_corp: false,
         }
     }
 

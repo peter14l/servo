@@ -2327,4 +2327,12 @@ fn test_parse_corp_and_coep_headers() {
         HeaderValue::from_static("unsafe-none"),
     );
     assert!(!parse_coep_require_corp(&headers));
+
+    let url = ServoUrl::parse("https://example.com/").unwrap();
+    let mut response = Response::new(url, ResourceFetchTiming::new(ResourceTimingType::Navigation));
+    response.coep_require_corp = true;
+    let FetchMetadata::Unfiltered(metadata) = response.metadata().unwrap() else {
+        panic!("expected unfiltered metadata");
+    };
+    assert!(metadata.coep_require_corp);
 }

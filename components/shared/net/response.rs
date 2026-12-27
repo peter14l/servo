@@ -140,6 +140,8 @@ pub struct Response {
     pub coop_same_origin: bool,
     /// True if the response included `X-Content-Type-Options: nosniff`.
     pub nosniff: bool,
+    /// True if the response included `Cross-Origin-Embedder-Policy: require-corp` or `credentialless`.
+    pub coep_require_corp: bool,
 }
 
 impl Response {
@@ -168,6 +170,7 @@ impl Response {
             origin_agent_cluster: false,
             coop_same_origin: false,
             nosniff: false,
+            coep_require_corp: false,
         }
     }
 
@@ -205,6 +208,7 @@ impl Response {
             origin_agent_cluster: false,
             coop_same_origin: false,
             nosniff: false,
+            coep_require_corp: false,
         }
     }
 
@@ -359,6 +363,7 @@ impl Response {
             metadata.origin_agent_cluster = response.origin_agent_cluster;
             metadata.coop_same_origin = response.coop_same_origin;
             metadata.nosniff = response.nosniff;
+            metadata.coep_require_corp = response.coep_require_corp;
             metadata
         }
 

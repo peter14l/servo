@@ -82,3 +82,9 @@ name = "fuzz_nosniff_and_coop"
 path = "fuzz_targets/fuzz_nosniff_and_coop.rs"
 test = false
 doc = false
+
+[[bin]]
+name = "fuzz_corp_coep"
+path = "fuzz_targets/fuzz_corp_coep.rs"
+test = false
+doc = false

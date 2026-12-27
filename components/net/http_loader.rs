@@ -2555,6 +2555,7 @@ async fn http_network_fetch(
     response.origin_agent_cluster = parse_origin_agent_cluster_header(&response.headers);
     response.coop_same_origin = parse_coop_same_origin(&response.headers);
     response.nosniff = is_nosniff_header(&response.headers);
+    response.coep_require_corp = parse_coep_require_corp(&response.headers);
     response.referrer = request.referrer.to_url().cloned();
     response.referrer_policy = request.referrer_policy;
 

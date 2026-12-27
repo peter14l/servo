@@ -1662,6 +1662,8 @@ mod windows_sandbox {
     const PROC_THREAD_ATTRIBUTE_SECURITY_CAPABILITIES: usize = 0x00020009;
     #[allow(dead_code)]
     pub const EXTENDED_STARTUPINFO_PRESENT: u32 = 0x00080000;
+    #[allow(dead_code)]
+    const DUPLICATE_SAME_ACCESS: u32 = 0x00000002;
 
     unsafe extern "system" {
         fn SetProcessMitigationPolicy(
@@ -1679,6 +1681,15 @@ mod windows_sandbox {
         ) -> i32;
         fn GetCurrentProcess() -> *mut c_void;
         fn CloseHandle(h_object: *mut c_void) -> i32;
+        fn DuplicateHandle(
+            h_source_process_handle: *mut c_void,
+            h_source_handle: *mut c_void,
+            h_target_process_handle: *mut c_void,
+            lp_target_handle: *mut *mut c_void,
+            dw_desired_access: u32,
+            b_inherit_handle: i32,
+            dw_options: u32,
+        ) -> i32;
         fn OpenProcessToken(
             process_handle: *mut c_void,
             desired_access: u32,
@@ -2091,6 +2102,47 @@ mod windows_sandbox {
         }
 
         info!("Windows renderer sandbox: Mitigation policies and Job Object successfully applied.");
+    }
+
+    /// RAII wrapper for a duplicated Win32 NT handle (e.g. a DXGI shared surface).
+    #[allow(dead_code)]
+    pub struct OwnedWin32Handle(*mut c_void);
+
+    impl Drop for OwnedWin32Handle {
+        fn drop(&mut self) {
+            if !self.0.is_null() {
+                unsafe {
+                    CloseHandle(self.0);
+                }
+            }
+        }
+    }
+
+    /// Duplicates a Win32 handle from `source_process` into `target_process`
+    /// with `DUPLICATE_SAME_ACCESS` for cross-process DXGI/IPC brokering.
+    #[allow(dead_code)]
+    pub unsafe fn duplicate_handle_for_process(
+        source_process: *mut c_void,
+        source_handle: *mut c_void,
+        target_process: *mut c_void,
+    ) -> Option<OwnedWin32Handle> {
+        let mut target_handle: *mut c_void = std::ptr::null_mut();
+        let ok = unsafe {
+            DuplicateHandle(
+                source_process,
+                source_handle,
+                target_process,
+                &mut target_handle,
+                0,
+                0,
+                DUPLICATE_SAME_ACCESS,
+            )
+        };
+        if ok != 0 && !target_handle.is_null() {
+            Some(OwnedWin32Handle(target_handle))
+        } else {
+            None
+        }
     }
 
     #[cfg(test)]

@@ -18,7 +18,7 @@ jobs:
         with:
           tool: cargo-c@0.10.23
       - name: Build servo-capi
-        run: cargo cinstall -p servo-capi --release
+        run: sudo cargo cinstall -p servo-capi --release
       - name: Build linux shell
         working-directory: ports/linux
         run: cargo build --release

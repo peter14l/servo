@@ -2268,6 +2268,65 @@ int test_capi_preferences_and_ucm_handle_guards(void)
     return 0;
 }
 
+/* Covers handle-registry validation for `WebView`, `ServoBuilder`,
+ * `ServoRequestContext`, `ServoDictionaryValue`, `ServoListValue`, and
+ * `ServoValue`: rejects garbage handles and double-free attempts. */
+int test_capi_webview_and_builder_handle_guards(void)
+{
+    WebView* garbage_wv = (WebView*)(uintptr_t)0x1;
+    if (servo_webview_free(garbage_wv) != SERVO_ERROR_INVALID_ARGUMENT)
+        return 1;
+
+    ServoBuilder* garbage_builder = (ServoBuilder*)(uintptr_t)0x1;
+    if (servo_builder_free(garbage_builder) != SERVO_ERROR_INVALID_ARGUMENT)
+        return 1;
+    ServoBuilder* builder = servo_builder_create();
+    if (!builder)
+        return 1;
+    if (servo_builder_free(builder) != SERVO_ERROR_OK
+        || servo_builder_free(builder) != SERVO_ERROR_INVALID_ARGUMENT) {
+        return 1;
+    }
+
+    ServoRequestContext* garbage_ctx = (ServoRequestContext*)(uintptr_t)0x1;
+    if (servo_request_context_free(garbage_ctx) != SERVO_ERROR_INVALID_ARGUMENT)
+        return 1;
+    ServoRequestContext* ctx = servo_request_context_create();
+    if (!ctx)
+        return 1;
+    if (servo_request_context_free(ctx) != SERVO_ERROR_OK
+        || servo_request_context_free(ctx) != SERVO_ERROR_INVALID_ARGUMENT) {
+        return 1;
+    }
+
+    ServoDictionaryValue* dict = servo_dictionary_create();
+    ServoListValue* list = servo_list_create();
+    ServoValue* val = servo_value_create();
+    if (!dict || !list || !val) {
+        servo_dictionary_free(dict);
+        servo_list_free(list);
+        servo_value_free(val);
+        return 1;
+    }
+    if (servo_dictionary_free(dict) != SERVO_ERROR_OK
+        || servo_dictionary_free(dict) != SERVO_ERROR_INVALID_ARGUMENT) {
+        servo_list_free(list);
+        servo_value_free(val);
+        return 1;
+    }
+    if (servo_list_free(list) != SERVO_ERROR_OK
+        || servo_list_free(list) != SERVO_ERROR_INVALID_ARGUMENT) {
+        servo_value_free(val);
+        return 1;
+    }
+    if (servo_value_free(val) != SERVO_ERROR_OK
+        || servo_value_free(val) != SERVO_ERROR_INVALID_ARGUMENT) {
+        return 1;
+    }
+
+    return 0;
+}
+
 int test_capi_rapid_handle_churn(void)
 {
     for (int i = 0; i < 100; i++) {
@@ -3512,6 +3571,7 @@ int run_c_api_tests(void)
     RUN_TEST(test_options_handle_validation);
     RUN_TEST(test_capi_bool_options_invalid_arg_table);
     RUN_TEST(test_capi_preferences_and_ucm_handle_guards);
+    RUN_TEST(test_capi_webview_and_builder_handle_guards);
     RUN_TEST(test_capi_rapid_handle_churn);
     RUN_TEST(test_options_sandbox_secure_default);
     RUN_TEST(test_proxy_config_struct_size_validation);

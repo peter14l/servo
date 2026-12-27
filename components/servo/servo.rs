@@ -1520,6 +1520,16 @@ mod windows_sandbox {
     }
 
     #[repr(C)]
+    struct ProcessMitigationImageLoadPolicy {
+        flags: u32,
+    }
+
+    #[repr(C)]
+    struct JobobjectBasicUiRestrictions {
+        ui_restrictions_class: u32,
+    }
+
+    #[repr(C)]
     struct IoCounters {
         read_operation_count: u64,
         write_operation_count: u64,
@@ -1556,10 +1566,15 @@ mod windows_sandbox {
     const PROCESS_ASLR_POLICY: i32 = 1;
     const PROCESS_STRICT_HANDLE_CHECK_POLICY: i32 = 3;
     const PROCESS_EXTENSION_POINT_DISABLE_POLICY: i32 = 6;
+    const PROCESS_IMAGE_LOAD_POLICY: i32 = 10;
     const JOB_OBJECT_LIMIT_ACTIVE_PROCESS: u32 = 0x00000008;
     const JOB_OBJECT_LIMIT_DIE_ON_UNHANDLED_EXCEPTION: u32 = 0x00000400;
     const JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE: u32 = 0x00002000;
+    const JOB_OBJECT_BASIC_UI_RESTRICTIONS: i32 = 4;
     const JOB_OBJECT_EXTENDED_LIMIT_INFORMATION: i32 = 9;
+    const JOB_OBJECT_UILIMIT_HANDLES: u32 = 0x00000001;
+    const JOB_OBJECT_UILIMIT_DESKTOP: u32 = 0x00000020;
+    const JOB_OBJECT_UILIMIT_GLOBALATOMS: u32 = 0x00000080;
 
     unsafe extern "system" {
         fn SetProcessMitigationPolicy(
@@ -1639,10 +1654,37 @@ mod windows_sandbox {
             }
         }
 
+        // 4b. Image Load Policy: block loading DLLs/images from remote UNC shares or low-integrity paths
+        let image_load = ProcessMitigationImageLoadPolicy { flags: 0x01 | 0x02 };
+        unsafe {
+            if SetProcessMitigationPolicy(
+                PROCESS_IMAGE_LOAD_POLICY,
+                &image_load as *const _ as *const c_void,
+                std::mem::size_of::<ProcessMitigationImageLoadPolicy>(),
+            ) == 0
+            {
+                warn!("Windows sandbox: Failed to apply Image Load policy");
+            }
+        }
+
         // 5. Job Object Isolation: restrict active process count to 1 to block subprocess creation
         unsafe {
             let job = CreateJobObjectW(std::ptr::null(), std::ptr::null());
             if !job.is_null() {
+                let ui_restrictions = JobobjectBasicUiRestrictions {
+                    ui_restrictions_class: JOB_OBJECT_UILIMIT_HANDLES |
+                        JOB_OBJECT_UILIMIT_DESKTOP |
+                        JOB_OBJECT_UILIMIT_GLOBALATOMS,
+                };
+                if SetInformationJobObject(
+                    job,
+                    JOB_OBJECT_BASIC_UI_RESTRICTIONS,
+                    &ui_restrictions as *const _ as *const c_void,
+                    std::mem::size_of::<JobobjectBasicUiRestrictions>() as u32,
+                ) == 0
+                {
+                    warn!("Windows sandbox: Failed to configure Job Object UI restrictions");
+                }
                 let mut info: JobobjectExtendedLimitInformation = std::mem::zeroed();
                 info.basic_limit_information.limit_flags = JOB_OBJECT_LIMIT_ACTIVE_PROCESS |
                     JOB_OBJECT_LIMIT_DIE_ON_UNHANDLED_EXCEPTION |

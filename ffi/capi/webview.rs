@@ -592,7 +592,9 @@ pub unsafe extern "C" fn servo_webview_builder_build(
             webview_builder = webview_builder.private(true);
         }
 
-        Box::into_raw(Box::new(webview_builder.build()))
+        let webview_ptr = Box::into_raw(Box::new(webview_builder.build()));
+        crate::handle_registry::register(webview_ptr, crate::handle_registry::HandleKind::WebView);
+        webview_ptr
     })
 }
 
@@ -1007,6 +1009,10 @@ pub unsafe extern "C" fn servo_webview_free(webview: *mut WebView) -> ServoError
     ServoError::catch_ffi(|| {
         if webview.is_null() {
             return ServoError::NullArgument;
+        }
+        if !crate::handle_registry::unregister(webview, crate::handle_registry::HandleKind::WebView)
+        {
+            return ServoError::InvalidArgument;
         }
 
         // SAFETY: The caller is assumed to uphold the safety requirements

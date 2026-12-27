@@ -2530,6 +2530,24 @@ int test_capi_value_roundtrip_and_type_guards(void)
     return 0;
 }
 
+int test_capi_dict_and_list_null_garbage_guards(void)
+{
+    ServoDictionaryValue* garbage_dict = (ServoDictionaryValue*)(uintptr_t)0x1;
+    ServoListValue* garbage_list = (ServoListValue*)(uintptr_t)0x1;
+    ServoValue* garbage_val = (ServoValue*)(uintptr_t)0x1;
+
+    if (servo_dictionary_set_key(NULL, "k", NULL) != SERVO_ERROR_NULL_ARGUMENT
+        || servo_dictionary_set_key(garbage_dict, "k", garbage_val) != SERVO_ERROR_INVALID_ARGUMENT
+        || servo_list_set_value(NULL, 0, NULL) != SERVO_ERROR_NULL_ARGUMENT
+        || servo_list_set_value(garbage_list, 0, garbage_val) != SERVO_ERROR_INVALID_ARGUMENT) {
+        return 1;
+    }
+    if (servo_list_get_size(NULL) != 0 || servo_list_get_size(garbage_list) != 0) {
+        return 1;
+    }
+    return 0;
+}
+
 int test_capi_soak_handle_lifecycle(void)
 {
     for (int i = 0; i < 2000; i++) {
@@ -3787,6 +3805,7 @@ int run_c_api_tests(void)
     RUN_TEST(test_capi_sandbox_query_and_disable_contract);
     RUN_TEST(test_capi_error_codes_unique);
     RUN_TEST(test_capi_value_roundtrip_and_type_guards);
+    RUN_TEST(test_capi_dict_and_list_null_garbage_guards);
     RUN_TEST(test_capi_soak_handle_lifecycle);
     RUN_TEST(test_options_sandbox_secure_default);
     RUN_TEST(test_proxy_config_struct_size_validation);

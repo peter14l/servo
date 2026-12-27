@@ -1364,6 +1364,12 @@ impl Metadata {
         }
     }
 
+    /// Returns `true` if both `Cross-Origin-Opener-Policy: same-origin` and
+    /// `Cross-Origin-Embedder-Policy: require-corp|credentialless` are set.
+    pub fn is_cross_origin_isolated(&self) -> bool {
+        self.coop_same_origin && self.coep_require_corp
+    }
+
     /// Extract the parts of a Mime that we care about.
     pub fn set_content_type(&mut self, content_type: Option<&Mime>) {
         if self.headers.is_none() {

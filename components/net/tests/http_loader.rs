@@ -2305,6 +2305,19 @@ fn test_should_block_nosniff_script_or_style() {
 }
 
 #[test]
+fn test_metadata_cross_origin_isolated() {
+    let url = ServoUrl::parse("https://example.com/").unwrap();
+    let mut metadata = Metadata::default(url);
+    assert!(!metadata.is_cross_origin_isolated());
+
+    metadata.coop_same_origin = true;
+    assert!(!metadata.is_cross_origin_isolated());
+
+    metadata.coep_require_corp = true;
+    assert!(metadata.is_cross_origin_isolated());
+}
+
+#[test]
 fn test_parse_corp_and_coep_headers() {
     use net::http_loader::{parse_coep_require_corp, parse_corp_header};
     use net_traits::{FetchMetadata, ResourceFetchTiming, ResourceTimingType};

@@ -2253,3 +2253,39 @@ fn test_parse_coop_same_origin() {
     assert!(metadata.coop_same_origin);
     assert!(metadata.nosniff);
 }
+
+#[test]
+fn test_should_block_nosniff_script_or_style() {
+    use net::http_loader::should_block_nosniff_script_or_style;
+
+    assert!(!should_block_nosniff_script_or_style(
+        false,
+        "text/plain",
+        true,
+        false
+    ));
+    assert!(should_block_nosniff_script_or_style(
+        true,
+        "text/plain",
+        true,
+        false
+    ));
+    assert!(!should_block_nosniff_script_or_style(
+        true,
+        "text/javascript",
+        true,
+        false
+    ));
+    assert!(should_block_nosniff_script_or_style(
+        true,
+        "text/html",
+        false,
+        true
+    ));
+    assert!(!should_block_nosniff_script_or_style(
+        true,
+        "text/css",
+        false,
+        true
+    ));
+}

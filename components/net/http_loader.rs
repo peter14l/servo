@@ -3300,3 +3300,42 @@ pub fn parse_coop_same_origin(headers: &http::HeaderMap) -> bool {
     let token = raw.split(';').next().unwrap_or("").trim();
     token == "same-origin"
 }
+
+/// Returns `true` if a `nosniff` response must be blocked as a script or stylesheet
+/// based on its MIME type essence (<https://fetch.spec.whatwg.org/#should-response-to-request-be-blocked-due-to-nosniff?>).
+pub fn should_block_nosniff_script_or_style(
+    nosniff: bool,
+    mime_essence: &str,
+    is_script: bool,
+    is_style: bool,
+) -> bool {
+    if !nosniff {
+        return false;
+    }
+    let essence = mime_essence.trim().to_ascii_lowercase();
+    if is_script {
+        return !matches!(
+            essence.as_str(),
+            "application/ecmascript" |
+                "application/javascript" |
+                "application/x-ecmascript" |
+                "application/x-javascript" |
+                "text/ecmascript" |
+                "text/javascript" |
+                "text/javascript1.0" |
+                "text/javascript1.1" |
+                "text/javascript1.2" |
+                "text/javascript1.3" |
+                "text/javascript1.4" |
+                "text/javascript1.5" |
+                "text/jscript" |
+                "text/livescript" |
+                "text/x-ecmascript" |
+                "text/x-javascript"
+        );
+    }
+    if is_style {
+        return essence != "text/css";
+    }
+    false
+}

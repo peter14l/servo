@@ -1830,10 +1830,8 @@ mod windows_sandbox {
                     .as_ptr()
                     .cast::<u8>(),
             );
-            let create_ptr = GetProcAddress(
-                userenv,
-                c"CreateAppContainerProfile".as_ptr().cast::<u8>(),
-            );
+            let create_ptr =
+                GetProcAddress(userenv, c"CreateAppContainerProfile".as_ptr().cast::<u8>());
             let mut result_sid: *mut c_void = std::ptr::null_mut();
             if !derive_ptr.is_null() {
                 let derive_fn: DeriveAppContainerSidFn = std::mem::transmute(derive_ptr);

@@ -3286,7 +3286,11 @@ pub fn is_nosniff_header(headers: &http::HeaderMap) -> bool {
     let Ok(raw) = value.to_str() else {
         return false;
     };
-    raw.split(',').next().unwrap_or("").trim().eq_ignore_ascii_case("nosniff")
+    raw.split(',')
+        .next()
+        .unwrap_or("")
+        .trim()
+        .eq_ignore_ascii_case("nosniff")
 }
 
 /// Returns `true` if `Cross-Origin-Opener-Policy` specifies `same-origin`.

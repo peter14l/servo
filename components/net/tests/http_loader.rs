@@ -2166,6 +2166,7 @@ fn test_stale_while_revalidate_serves_cached_and_revalidates_in_background() {
 #[test]
 fn test_parse_origin_agent_cluster_header() {
     use net::http_loader::parse_origin_agent_cluster_header;
+    use net_traits::{FetchMetadata, ResourceFetchTiming, ResourceTimingType};
 
     let mut headers = http::HeaderMap::new();
     assert!(!parse_origin_agent_cluster_header(&headers));
@@ -2188,11 +2189,17 @@ fn test_parse_origin_agent_cluster_header() {
     headers.insert("Origin-Agent-Cluster", HeaderValue::from_static("  ?1  "));
     assert!(parse_origin_agent_cluster_header(&headers));
 
-    headers.insert("Origin-Agent-Cluster", HeaderValue::from_static("?0; foo=bar"));
+    headers.insert(
+        "Origin-Agent-Cluster",
+        HeaderValue::from_static("?0; foo=bar"),
+    );
     assert!(!parse_origin_agent_cluster_header(&headers));
 
     let url = ServoUrl::parse("https://example.com/").unwrap();
-    let mut response = Response::new(url, ResourceFetchTiming::new(ResourceTimingType::Navigation));
+    let mut response = Response::new(
+        url,
+        ResourceFetchTiming::new(ResourceTimingType::Navigation),
+    );
     assert!(!response.origin_agent_cluster);
     response.origin_agent_cluster = true;
     let FetchMetadata::Unfiltered(metadata) = response.metadata().unwrap() else {
@@ -2208,10 +2215,16 @@ fn test_is_nosniff_header() {
     let mut headers = http::HeaderMap::new();
     assert!(!is_nosniff_header(&headers));
 
-    headers.insert("x-content-type-options", HeaderValue::from_static("nosniff"));
+    headers.insert(
+        "x-content-type-options",
+        HeaderValue::from_static("nosniff"),
+    );
     assert!(is_nosniff_header(&headers));
 
-    headers.insert("X-Content-Type-Options", HeaderValue::from_static("  NoSniff "));
+    headers.insert(
+        "X-Content-Type-Options",
+        HeaderValue::from_static("  NoSniff "),
+    );
     assert!(is_nosniff_header(&headers));
 
     headers.insert("x-content-type-options", HeaderValue::from_static("other"));
@@ -2221,6 +2234,7 @@ fn test_is_nosniff_header() {
 #[test]
 fn test_parse_coop_same_origin() {
     use net::http_loader::parse_coop_same_origin;
+    use net_traits::{FetchMetadata, ResourceFetchTiming, ResourceTimingType};
 
     let mut headers = http::HeaderMap::new();
     assert!(!parse_coop_same_origin(&headers));
@@ -2244,7 +2258,10 @@ fn test_parse_coop_same_origin() {
     assert!(!parse_coop_same_origin(&headers));
 
     let url = ServoUrl::parse("https://example.com/").unwrap();
-    let mut response = Response::new(url, ResourceFetchTiming::new(ResourceTimingType::Navigation));
+    let mut response = Response::new(
+        url,
+        ResourceFetchTiming::new(ResourceTimingType::Navigation),
+    );
     response.coop_same_origin = true;
     response.nosniff = true;
     let FetchMetadata::Unfiltered(metadata) = response.metadata().unwrap() else {
@@ -2283,16 +2300,14 @@ fn test_should_block_nosniff_script_or_style() {
         true
     ));
     assert!(!should_block_nosniff_script_or_style(
-        true,
-        "text/css",
-        false,
-        true
+        true, "text/css", false, true
     ));
 }
 
 #[test]
 fn test_parse_corp_and_coep_headers() {
     use net::http_loader::{parse_coep_require_corp, parse_corp_header};
+    use net_traits::{FetchMetadata, ResourceFetchTiming, ResourceTimingType};
 
     let mut headers = http::HeaderMap::new();
     assert_eq!(parse_corp_header(&headers), "");
@@ -2329,7 +2344,10 @@ fn test_parse_corp_and_coep_headers() {
     assert!(!parse_coep_require_corp(&headers));
 
     let url = ServoUrl::parse("https://example.com/").unwrap();
-    let mut response = Response::new(url, ResourceFetchTiming::new(ResourceTimingType::Navigation));
+    let mut response = Response::new(
+        url,
+        ResourceFetchTiming::new(ResourceTimingType::Navigation),
+    );
     response.coep_require_corp = true;
     let FetchMetadata::Unfiltered(metadata) = response.metadata().unwrap() else {
         panic!("expected unfiltered metadata");

@@ -1,5 +1,6 @@
 use gtk4::prelude::*;
 use libadwaita as adw;
+use libadwaita::prelude::*;
 
 fn main() {
     let app = adw::Application::builder()

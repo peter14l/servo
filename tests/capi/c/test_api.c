@@ -2542,7 +2542,9 @@ int test_capi_dict_and_list_null_garbage_guards(void)
         || servo_list_set_value(garbage_list, 0, garbage_val) != SERVO_ERROR_INVALID_ARGUMENT) {
         return 1;
     }
-    if (servo_list_get_size(NULL) != 0 || servo_list_get_size(garbage_list) != 0) {
+    size_t list_sz = 0;
+    if (servo_list_get_size(NULL, &list_sz) != SERVO_ERROR_NULL_ARGUMENT
+        || servo_list_get_size(garbage_list, &list_sz) != SERVO_ERROR_INVALID_ARGUMENT) {
         return 1;
     }
     return 0;

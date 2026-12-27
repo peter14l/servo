@@ -14,7 +14,7 @@ jobs:
         with:
           tool: cargo-c@0.10.23
       - name: Build servo-capi
-        run: sudo cargo cinstall -p servo-capi --release
+        run: cargo cinstall -p servo-capi --release --prefix "${{ github.workspace }}/servo-capi-install"
       - name: Build macOS shell
         working-directory: ports/macos
         run: swift build -c release

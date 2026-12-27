@@ -2090,9 +2090,7 @@ mod windows_sandbox {
             }
         }
 
-        info!(
-            "Windows renderer sandbox: Mitigation policies and Job Object successfully applied."
-        );
+        info!("Windows renderer sandbox: Mitigation policies and Job Object successfully applied.");
     }
 
     #[cfg(test)]

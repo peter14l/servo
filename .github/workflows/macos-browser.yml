@@ -1,0 +1,24 @@
+name: macOS Browser
+on:
+  push:
+    paths: ['ports/macos/**', 'ffi/capi/**', 'components/**']
+  pull_request:
+    paths: ['ports/macos/**', 'ffi/capi/**', 'components/**']
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build servo-capi
+        run: cargo cinstall -p servo-capi --release
+      - name: Build macOS shell
+        working-directory: ports/macos
+        run: swift build -c release
+      - name: Test
+        working-directory: ports/macos
+        run: swift test
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: servo-macos-browser
+          path: ports/macos/.build/release/ServoBrowser

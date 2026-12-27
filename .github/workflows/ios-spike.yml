@@ -1,0 +1,17 @@
+name: iOS Target Spike
+
+on:
+  workflow_dispatch:
+
+jobs:
+  ios-capi-check:
+    name: Check servo-capi for aarch64-apple-ios
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios
+      - name: Check servo-capi iOS compilation (experimental spike)
+        continue-on-error: true
+        run: cargo check -p servo-capi --target aarch64-apple-ios --locked

@@ -361,6 +361,9 @@ pub struct Constellation<STF, SWF> {
     /// Bookkeeping data for all webviews in the constellation.
     webviews: FxHashMap<WebViewId, ConstellationWebView>,
 
+    /// Origins that requested `Origin-Agent-Cluster: ?1` isolation.
+    origin_agent_clustered_origins: HashSet<ImmutableOrigin>,
+
     /// Channels for the constellation to send messages to the public
     /// resource-related threads. There are two groups of resource threads: one
     /// for public browsing, and one for private browsing.
@@ -686,6 +689,7 @@ where
                     constellation_to_embedder_proxy: state.constellation_to_embedder_proxy,
                     paint_proxy: state.paint_proxy,
                     webviews: Default::default(),
+                    origin_agent_clustered_origins: Default::default(),
                     devtools_sender: state.devtools_sender,
                     script_to_devtools_callback: Default::default(),
                     #[cfg(feature = "bluetooth")]
@@ -926,7 +930,10 @@ where
             .contains(SandboxingFlagSet::SANDBOXED_ORIGIN_BROWSING_CONTEXT_FLAG)
         {
             None
-        } else if opts::get().origin_isolation {
+        } else if opts::get().origin_isolation ||
+            self.origin_agent_clustered_origins
+                .contains(&load_data.url.origin())
+        {
             load_data.url.host().map(|h| h.to_owned())
         } else {
             registered_domain_name(&load_data.url)
@@ -2020,6 +2027,9 @@ where
                         warn!("Failed to release screen wake lock: {e}");
                     }
                 },
+            },
+            ScriptToConstellationMessage::SetOriginAgentCluster(origin) => {
+                self.origin_agent_clustered_origins.insert(origin);
             },
         }
     }

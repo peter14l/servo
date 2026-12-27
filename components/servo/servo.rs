@@ -1653,6 +1653,65 @@ mod windows_sandbox {
             token_information_length: u32,
         ) -> i32;
         fn FreeSid(p_sid: *mut c_void) -> *mut c_void;
+        fn LoadLibraryA(lp_lib_file_name: *const u8) -> *mut c_void;
+        fn GetProcAddress(h_module: *mut c_void, lp_proc_name: *const u8) -> *const c_void;
+        fn FreeLibrary(h_lib_module: *mut c_void) -> i32;
+    }
+
+    type DeriveAppContainerSidFn = unsafe extern "system" fn(*const u16, *mut *mut c_void) -> i32;
+    type CreateAppContainerProfileFn = unsafe extern "system" fn(
+        *const u16,
+        *const u16,
+        *const u16,
+        *const c_void,
+        u32,
+        *mut *mut c_void,
+    ) -> i32;
+
+    fn ensure_appcontainer_profile() {
+        let profile_name: Vec<u16> = "org.servo.content\0".encode_utf16().collect();
+        let display_name: Vec<u16> = "Servo Content Process\0".encode_utf16().collect();
+        unsafe {
+            let userenv = LoadLibraryA(c"userenv.dll".as_ptr().cast::<u8>());
+            if userenv.is_null() {
+                warn!("Windows sandbox: userenv.dll unavailable for AppContainer profile");
+                return;
+            }
+            let derive_ptr = GetProcAddress(
+                userenv,
+                c"DeriveAppContainerSidFromAppContainerName"
+                    .as_ptr()
+                    .cast::<u8>(),
+            );
+            let create_ptr = GetProcAddress(
+                userenv,
+                c"CreateAppContainerProfile".as_ptr().cast::<u8>(),
+            );
+            if !derive_ptr.is_null() {
+                let derive_fn: DeriveAppContainerSidFn = std::mem::transmute(derive_ptr);
+                let mut sid: *mut c_void = std::ptr::null_mut();
+                if derive_fn(profile_name.as_ptr(), &mut sid) == 0 && !sid.is_null() {
+                    FreeSid(sid);
+                } else if !create_ptr.is_null() {
+                    let create_fn: CreateAppContainerProfileFn = std::mem::transmute(create_ptr);
+                    let mut created_sid: *mut c_void = std::ptr::null_mut();
+                    let hr = create_fn(
+                        profile_name.as_ptr(),
+                        display_name.as_ptr(),
+                        display_name.as_ptr(),
+                        std::ptr::null(),
+                        0,
+                        &mut created_sid,
+                    );
+                    if hr == 0 && !created_sid.is_null() {
+                        FreeSid(created_sid);
+                    } else {
+                        warn!("Windows sandbox: CreateAppContainerProfile returned {hr:#x}");
+                    }
+                }
+            }
+            FreeLibrary(userenv);
+        }
     }
 
     pub fn apply_windows_sandbox() {
@@ -1802,6 +1861,8 @@ mod windows_sandbox {
                 warn!("Windows sandbox: Failed to open process token for lockdown");
             }
         }
+
+        ensure_appcontainer_profile();
 
         // 5. Job Object Isolation: restrict active process count to 1 to block subprocess creation
         unsafe {

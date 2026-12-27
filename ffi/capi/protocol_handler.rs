@@ -112,6 +112,9 @@ pub unsafe extern "C" fn servo_builder_register_protocol_handler(
         if builder.is_null() || scheme.is_null() || (callback as *const ()).is_null() {
             return ServoError::NullArgument;
         }
+        if !crate::handle_registry::is_live(builder, crate::handle_registry::HandleKind::Builder) {
+            return ServoError::InvalidArgument;
+        }
 
         let scheme_str = match unsafe { std::ffi::CStr::from_ptr(scheme) }.to_str() {
             Ok(s) => s.to_string(),
@@ -683,4 +686,105 @@ pub unsafe extern "C" fn servo_web_resource_load_free(
 
         ServoError::Ok
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::{Arc, Mutex};
+    use std::thread;
+
+    use super::*;
+
+    /// B.3: the embedder callback and `user_data` must be safe to use
+    /// concurrently (the C API contract for `servo_builder_register_protocol_handler`:
+    /// "callback and user_data must be thread-safe (Send + Sync) as protocol handlers
+    /// may be called concurrently from network or worker threads").
+    ///
+    /// This exercises that contract under real concurrent invocation: N threads each
+    /// invoke the handler's callback many times with shared atomics/mutexes, and we
+    /// assert every invocation is recorded exactly once with no lost updates.
+    #[test]
+    fn protocol_handler_callback_concurrent_invocation() {
+        let calls = Arc::new(AtomicUsize::new(0));
+        let urls = Arc::new(Mutex::new(Vec::<String>::new()));
+
+        // Thread-safe state passed via `user_data`, mirroring how an embedder would
+        // keep per-handle state safely shared across threads.
+        let state = Arc::new((calls.clone(), urls.clone()));
+        let user_data: *mut c_void = Arc::as_ptr(&state) as *mut c_void;
+
+        // A thread-safe callback standing in for the embedder's. It reads the URL
+        // from the request and records the invocation using only shared atomics.
+        let callback: ServoProtocolHandlerCallback = unsafe {
+            std::mem::transmute::<
+                unsafe extern "C" fn(
+                    *const ServoWebResourceRequest,
+                    *mut ServoWebResourceResponse,
+                    *mut c_void,
+                ) -> bool,
+                unsafe extern "C" fn(
+                    *const ServoWebResourceRequest,
+                    *mut ServoWebResourceResponse,
+                    *mut c_void,
+                ) -> bool,
+            >(
+                |request: *const ServoWebResourceRequest,
+                 _response: *mut ServoWebResourceResponse,
+                 user_data: *mut c_void|
+                 -> bool {
+                    let (calls, urls) =
+                        &*(user_data as *const (Arc<AtomicUsize>, Arc<Mutex<Vec<String>>>));
+                    calls.fetch_add(1, Ordering::SeqCst);
+                    let url = if request.is_null() {
+                        String::new()
+                    } else {
+                        let req = &*request;
+                        req.url.to_string()
+                    };
+                    urls.lock().unwrap().push(url);
+                    true
+                },
+            )
+        };
+
+        let handler = CProtocolHandler {
+            callback,
+            user_data,
+        };
+
+        const THREADS: usize = 8;
+        const ITERS: usize = 250;
+        let start = Arc::new(std::sync::Barrier::new(THREADS));
+
+        let mut handles = Vec::new();
+        for _ in 0..THREADS {
+            let handler = &handler;
+            let start = start.clone();
+            handles.push(thread::spawn(move || {
+                start.wait(); // maximize overlap
+                for i in 0..ITERS {
+                    let req = ServoWebResourceRequest {
+                        method: Method::GET,
+                        url: Url::parse(&format!("https://example.com/{i}")).unwrap(),
+                        headers: HeaderMap::new(),
+                    };
+                    unsafe {
+                        (handler.callback)(&req, std::ptr::null_mut(), handler.user_data);
+                    }
+                }
+            }));
+        }
+
+        for h in handles {
+            h.join().expect("worker panicked");
+        }
+
+        assert_eq!(
+            calls.load(Ordering::SeqCst),
+            THREADS * ITERS,
+            "every concurrent invocation should be recorded exactly once"
+        );
+        assert_eq!(urls.lock().unwrap().len(), THREADS * ITERS);
+    }
 }

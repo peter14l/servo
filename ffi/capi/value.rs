@@ -262,7 +262,7 @@ impl ServoValue {
         }
     }
 
-    pub(crate) fn from_json_string(json: &str) -> Result<Self, serde_json::Error> {
+    pub fn from_json_string(json: &str) -> Result<Self, serde_json::Error> {
         let value: serde_json::Value = serde_json::from_str(json)?;
         Ok(Self::from_serde_value(&value))
     }
@@ -350,7 +350,11 @@ pub(crate) fn write_json_string(value: &str, output: &mut String) {
 /// free it with `servo_value_free`. Returns `NULL` on allocation failure.
 #[unsafe(no_mangle)]
 pub extern "C" fn servo_value_create() -> *mut ServoValue {
-    ServoError::catch_ffi_ptr(|| Box::into_raw(Box::new(ServoValue::new(ValueData::Null))))
+    ServoError::catch_ffi_ptr(|| {
+        let value = Box::into_raw(Box::new(ServoValue::new(ValueData::Null)));
+        crate::handle_registry::register(value, crate::handle_registry::HandleKind::Value);
+        value
+    })
 }
 
 /// Frees a `ServoValue` and its associated resources.
@@ -368,6 +372,9 @@ pub unsafe extern "C" fn servo_value_free(value: *mut ServoValue) -> ServoError 
     ServoError::catch_ffi(|| {
         if value.is_null() {
             return ServoError::NullArgument;
+        }
+        if !crate::handle_registry::unregister(value, crate::handle_registry::HandleKind::Value) {
+            return ServoError::InvalidArgument;
         }
         unsafe {
             let _ = Box::from_raw(value);
@@ -394,6 +401,9 @@ pub unsafe extern "C" fn servo_value_get_type(
         if value.is_null() {
             return ServoError::NullArgument;
         }
+        if !crate::handle_registry::is_live(value, crate::handle_registry::HandleKind::Value) {
+            return ServoError::InvalidArgument;
+        }
         if out_type.is_null() {
             return ServoError::NullArgument;
         }
@@ -414,6 +424,9 @@ pub unsafe extern "C" fn servo_value_get_bool(
     ServoError::catch_ffi(|| {
         if value.is_null() {
             return ServoError::NullArgument;
+        }
+        if !crate::handle_registry::is_live(value, crate::handle_registry::HandleKind::Value) {
+            return ServoError::InvalidArgument;
         }
         if out.is_null() {
             return ServoError::NullArgument;
@@ -441,6 +454,9 @@ pub unsafe extern "C" fn servo_value_get_int(
         if value.is_null() {
             return ServoError::NullArgument;
         }
+        if !crate::handle_registry::is_live(value, crate::handle_registry::HandleKind::Value) {
+            return ServoError::InvalidArgument;
+        }
         if out.is_null() {
             return ServoError::NullArgument;
         }
@@ -466,6 +482,9 @@ pub unsafe extern "C" fn servo_value_get_double(
     ServoError::catch_ffi(|| {
         if value.is_null() {
             return ServoError::NullArgument;
+        }
+        if !crate::handle_registry::is_live(value, crate::handle_registry::HandleKind::Value) {
+            return ServoError::InvalidArgument;
         }
         if out.is_null() {
             return ServoError::NullArgument;
@@ -496,6 +515,9 @@ pub unsafe extern "C" fn servo_value_get_string(
     if value.is_null() {
         return 0;
     }
+    if !crate::handle_registry::is_live(value, crate::handle_registry::HandleKind::Value) {
+        return 0;
+    }
     let value = unsafe { &*value };
     match &value.value {
         ValueData::String(s) => unsafe { write_c_string(s, buffer, buffer_len) },
@@ -516,6 +538,9 @@ pub unsafe extern "C" fn servo_value_get_binary(
     buffer_len: usize,
 ) -> usize {
     if value.is_null() {
+        return 0;
+    }
+    if !crate::handle_registry::is_live(value, crate::handle_registry::HandleKind::Value) {
         return 0;
     }
     let value = unsafe { &*value };
@@ -558,6 +583,9 @@ pub unsafe extern "C" fn servo_value_get_dictionary(
         if value.is_null() {
             return ServoError::NullArgument;
         }
+        if !crate::handle_registry::is_live(value, crate::handle_registry::HandleKind::Value) {
+            return ServoError::InvalidArgument;
+        }
         if out_dict.is_null() {
             return ServoError::NullArgument;
         }
@@ -567,7 +595,12 @@ pub unsafe extern "C" fn servo_value_get_dictionary(
         };
         let mut dict = ServoDictionaryValue::new();
         *dict.get_map_mut() = map.clone();
-        unsafe { *out_dict = Box::into_raw(Box::new(dict)) };
+        let dict_ptr = Box::into_raw(Box::new(dict));
+        crate::handle_registry::register(
+            dict_ptr,
+            crate::handle_registry::HandleKind::DictionaryValue,
+        );
+        unsafe { *out_dict = dict_ptr };
         ServoError::Ok
     })
 }
@@ -585,6 +618,9 @@ pub unsafe extern "C" fn servo_value_get_list(
         if value.is_null() {
             return ServoError::NullArgument;
         }
+        if !crate::handle_registry::is_live(value, crate::handle_registry::HandleKind::Value) {
+            return ServoError::InvalidArgument;
+        }
         if out_list.is_null() {
             return ServoError::NullArgument;
         }
@@ -594,7 +630,9 @@ pub unsafe extern "C" fn servo_value_get_list(
         };
         let mut list_value = ServoListValue::new();
         *list_value.get_list_mut() = list.clone();
-        unsafe { *out_list = Box::into_raw(Box::new(list_value)) };
+        let list_ptr = Box::into_raw(Box::new(list_value));
+        crate::handle_registry::register(list_ptr, crate::handle_registry::HandleKind::ListValue);
+        unsafe { *out_list = list_ptr };
         ServoError::Ok
     })
 }
@@ -605,6 +643,9 @@ pub unsafe extern "C" fn servo_value_set_bool(value: *mut ServoValue, val: bool)
     ServoError::catch_ffi(|| {
         if value.is_null() {
             return ServoError::NullArgument;
+        }
+        if !crate::handle_registry::is_live(value, crate::handle_registry::HandleKind::Value) {
+            return ServoError::InvalidArgument;
         }
         let value = unsafe { &mut *value };
         value.set_bool(val);
@@ -619,6 +660,9 @@ pub unsafe extern "C" fn servo_value_set_int(value: *mut ServoValue, val: i64) -
         if value.is_null() {
             return ServoError::NullArgument;
         }
+        if !crate::handle_registry::is_live(value, crate::handle_registry::HandleKind::Value) {
+            return ServoError::InvalidArgument;
+        }
         let value = unsafe { &mut *value };
         value.set_int(val);
         ServoError::Ok
@@ -631,6 +675,9 @@ pub unsafe extern "C" fn servo_value_set_double(value: *mut ServoValue, val: f64
     ServoError::catch_ffi(|| {
         if value.is_null() {
             return ServoError::NullArgument;
+        }
+        if !crate::handle_registry::is_live(value, crate::handle_registry::HandleKind::Value) {
+            return ServoError::InvalidArgument;
         }
         let value = unsafe { &mut *value };
         value.set_double(val);
@@ -647,6 +694,9 @@ pub unsafe extern "C" fn servo_value_set_string(
     ServoError::catch_ffi(|| {
         if value.is_null() {
             return ServoError::NullArgument;
+        }
+        if !crate::handle_registry::is_live(value, crate::handle_registry::HandleKind::Value) {
+            return ServoError::InvalidArgument;
         }
         if str.is_null() {
             return ServoError::NullArgument;
@@ -671,6 +721,9 @@ pub unsafe extern "C" fn servo_value_set_binary(
     ServoError::catch_ffi(|| {
         if value.is_null() {
             return ServoError::NullArgument;
+        }
+        if !crate::handle_registry::is_live(value, crate::handle_registry::HandleKind::Value) {
+            return ServoError::InvalidArgument;
         }
         if data.is_null() && len > 0 {
             return ServoError::NullArgument;
@@ -708,8 +761,23 @@ pub unsafe extern "C" fn servo_value_set_dictionary(
         if value.is_null() {
             return ServoError::NullArgument;
         }
+        if !crate::handle_registry::is_live(value, crate::handle_registry::HandleKind::Value) {
+            return ServoError::InvalidArgument;
+        }
         if dict.is_null() {
             return ServoError::NullArgument;
+        }
+        if !crate::handle_registry::is_live(
+            dict,
+            crate::handle_registry::HandleKind::DictionaryValue,
+        ) {
+            return ServoError::InvalidArgument;
+        }
+        if !crate::handle_registry::unregister(
+            dict,
+            crate::handle_registry::HandleKind::DictionaryValue,
+        ) {
+            return ServoError::InvalidArgument;
         }
         let mut dict = unsafe { Box::from_raw(dict) };
         let map = std::mem::take(dict.get_map_mut());
@@ -732,8 +800,18 @@ pub unsafe extern "C" fn servo_value_set_list(
         if value.is_null() {
             return ServoError::NullArgument;
         }
+        if !crate::handle_registry::is_live(value, crate::handle_registry::HandleKind::Value) {
+            return ServoError::InvalidArgument;
+        }
         if list.is_null() {
             return ServoError::NullArgument;
+        }
+        if !crate::handle_registry::is_live(list, crate::handle_registry::HandleKind::ListValue) {
+            return ServoError::InvalidArgument;
+        }
+        if !crate::handle_registry::unregister(list, crate::handle_registry::HandleKind::ListValue)
+        {
+            return ServoError::InvalidArgument;
         }
         let mut list = unsafe { Box::from_raw(list) };
         let entries = std::mem::take(list.get_list_mut());
@@ -746,7 +824,11 @@ pub unsafe extern "C" fn servo_value_set_list(
 /// Creates a new empty dictionary value.
 #[unsafe(no_mangle)]
 pub extern "C" fn servo_dictionary_create() -> *mut ServoDictionaryValue {
-    ServoError::catch_ffi_ptr(|| Box::into_raw(Box::new(ServoDictionaryValue::new())))
+    ServoError::catch_ffi_ptr(|| {
+        let dict = Box::into_raw(Box::new(ServoDictionaryValue::new()));
+        crate::handle_registry::register(dict, crate::handle_registry::HandleKind::DictionaryValue);
+        dict
+    })
 }
 
 /// Frees a `ServoDictionaryValue`.
@@ -755,6 +837,12 @@ pub unsafe extern "C" fn servo_dictionary_free(dict: *mut ServoDictionaryValue) 
     ServoError::catch_ffi(|| {
         if dict.is_null() {
             return ServoError::NullArgument;
+        }
+        if !crate::handle_registry::unregister(
+            dict,
+            crate::handle_registry::HandleKind::DictionaryValue,
+        ) {
+            return ServoError::InvalidArgument;
         }
         unsafe {
             let _ = Box::from_raw(dict);
@@ -778,11 +866,23 @@ pub unsafe extern "C" fn servo_dictionary_set_key(
         if dict.is_null() {
             return ServoError::NullArgument;
         }
+        if !crate::handle_registry::is_live(
+            dict,
+            crate::handle_registry::HandleKind::DictionaryValue,
+        ) {
+            return ServoError::InvalidArgument;
+        }
         if key.is_null() {
             return ServoError::NullArgument;
         }
         if value.is_null() {
             return ServoError::NullArgument;
+        }
+        if !crate::handle_registry::is_live(value, crate::handle_registry::HandleKind::Value) {
+            return ServoError::InvalidArgument;
+        }
+        if !crate::handle_registry::unregister(value, crate::handle_registry::HandleKind::Value) {
+            return ServoError::InvalidArgument;
         }
         let key_str = match unsafe { CStr::from_ptr(key) }.to_str() {
             Ok(s) => s.to_string(),
@@ -811,6 +911,12 @@ pub unsafe extern "C" fn servo_dictionary_get_key(
         if dict.is_null() {
             return ServoError::NullArgument;
         }
+        if !crate::handle_registry::is_live(
+            dict,
+            crate::handle_registry::HandleKind::DictionaryValue,
+        ) {
+            return ServoError::InvalidArgument;
+        }
         if key.is_null() {
             return ServoError::NullArgument;
         }
@@ -825,8 +931,12 @@ pub unsafe extern "C" fn servo_dictionary_get_key(
         let map = dict.get_map();
         match map.get(&key_str) {
             Some(value) => {
-                let new_value = Box::new(value.clone());
-                unsafe { *out_value = Box::into_raw(new_value) };
+                let value_ptr = Box::into_raw(Box::new(value.clone()));
+                crate::handle_registry::register(
+                    value_ptr,
+                    crate::handle_registry::HandleKind::Value,
+                );
+                unsafe { *out_value = value_ptr };
                 ServoError::Ok
             },
             None => ServoError::NotFound,
@@ -844,6 +954,12 @@ pub unsafe extern "C" fn servo_dictionary_has_key(
     ServoError::catch_ffi(|| {
         if dict.is_null() {
             return ServoError::NullArgument;
+        }
+        if !crate::handle_registry::is_live(
+            dict,
+            crate::handle_registry::HandleKind::DictionaryValue,
+        ) {
+            return ServoError::InvalidArgument;
         }
         if key.is_null() {
             return ServoError::NullArgument;
@@ -872,6 +988,12 @@ pub unsafe extern "C" fn servo_dictionary_get_size(
         if dict.is_null() {
             return ServoError::NullArgument;
         }
+        if !crate::handle_registry::is_live(
+            dict,
+            crate::handle_registry::HandleKind::DictionaryValue,
+        ) {
+            return ServoError::InvalidArgument;
+        }
         if out.is_null() {
             return ServoError::NullArgument;
         }
@@ -894,6 +1016,9 @@ pub unsafe extern "C" fn servo_dictionary_get_keys(
     if dict.is_null() {
         return 0;
     }
+    if !crate::handle_registry::is_live(dict, crate::handle_registry::HandleKind::DictionaryValue) {
+        return 0;
+    }
     let dict = unsafe { &*dict };
     let map = dict.get_map();
     let keys: Vec<&String> = map.keys().collect();
@@ -912,7 +1037,11 @@ pub unsafe extern "C" fn servo_dictionary_get_keys(
 /// Creates a new empty list value.
 #[unsafe(no_mangle)]
 pub extern "C" fn servo_list_create() -> *mut ServoListValue {
-    ServoError::catch_ffi_ptr(|| Box::into_raw(Box::new(ServoListValue::new())))
+    ServoError::catch_ffi_ptr(|| {
+        let list = Box::into_raw(Box::new(ServoListValue::new()));
+        crate::handle_registry::register(list, crate::handle_registry::HandleKind::ListValue);
+        list
+    })
 }
 
 /// Frees a `ServoListValue`.
@@ -921,6 +1050,10 @@ pub unsafe extern "C" fn servo_list_free(list: *mut ServoListValue) -> ServoErro
     ServoError::catch_ffi(|| {
         if list.is_null() {
             return ServoError::NullArgument;
+        }
+        if !crate::handle_registry::unregister(list, crate::handle_registry::HandleKind::ListValue)
+        {
+            return ServoError::InvalidArgument;
         }
         unsafe {
             let _ = Box::from_raw(list);
@@ -943,8 +1076,17 @@ pub unsafe extern "C" fn servo_list_set_value(
         if list.is_null() {
             return ServoError::NullArgument;
         }
+        if !crate::handle_registry::is_live(list, crate::handle_registry::HandleKind::ListValue) {
+            return ServoError::InvalidArgument;
+        }
         if value.is_null() {
             return ServoError::NullArgument;
+        }
+        if !crate::handle_registry::is_live(value, crate::handle_registry::HandleKind::Value) {
+            return ServoError::InvalidArgument;
+        }
+        if !crate::handle_registry::unregister(value, crate::handle_registry::HandleKind::Value) {
+            return ServoError::InvalidArgument;
         }
         let value = unsafe { Box::from_raw(value) };
         let list = unsafe { &mut *list };
@@ -972,6 +1114,9 @@ pub unsafe extern "C" fn servo_list_get_value(
         if list.is_null() {
             return ServoError::NullArgument;
         }
+        if !crate::handle_registry::is_live(list, crate::handle_registry::HandleKind::ListValue) {
+            return ServoError::InvalidArgument;
+        }
         if out_value.is_null() {
             return ServoError::NullArgument;
         }
@@ -980,8 +1125,9 @@ pub unsafe extern "C" fn servo_list_get_value(
         if index >= vec.len() {
             return ServoError::NotFound;
         }
-        let new_value = Box::new(vec[index].clone());
-        unsafe { *out_value = Box::into_raw(new_value) };
+        let value_ptr = Box::into_raw(Box::new(vec[index].clone()));
+        crate::handle_registry::register(value_ptr, crate::handle_registry::HandleKind::Value);
+        unsafe { *out_value = value_ptr };
         ServoError::Ok
     })
 }
@@ -995,6 +1141,9 @@ pub unsafe extern "C" fn servo_list_get_size(
     ServoError::catch_ffi(|| {
         if list.is_null() {
             return ServoError::NullArgument;
+        }
+        if !crate::handle_registry::is_live(list, crate::handle_registry::HandleKind::ListValue) {
+            return ServoError::InvalidArgument;
         }
         if out.is_null() {
             return ServoError::NullArgument;
@@ -1021,7 +1170,14 @@ pub unsafe extern "C" fn servo_value_from_json(json_str: *const c_char) -> *mut 
             Err(_) => return std::ptr::null_mut(),
         };
         match ServoValue::from_json_string(json) {
-            Ok(value) => Box::into_raw(Box::new(value)),
+            Ok(value) => {
+                let value_ptr = Box::into_raw(Box::new(value));
+                crate::handle_registry::register(
+                    value_ptr,
+                    crate::handle_registry::HandleKind::Value,
+                );
+                value_ptr
+            },
             Err(_) => std::ptr::null_mut(),
         }
     })
@@ -1039,6 +1195,9 @@ pub unsafe extern "C" fn servo_value_to_json(
     buffer_len: usize,
 ) -> usize {
     if value.is_null() {
+        return 0;
+    }
+    if !crate::handle_registry::is_live(value, crate::handle_registry::HandleKind::Value) {
         return 0;
     }
     let value = unsafe { &*value };

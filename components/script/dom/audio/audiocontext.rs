@@ -157,7 +157,13 @@ impl AudioContextMethods<crate::DomTypeHolder> for AudioContext {
 
         // Steps 4 and 5.
         let trusted_promise = TrustedPromise::from(&promise);
-        match self.context.audio_context_impl().lock().unwrap().suspend() {
+        match self
+            .context
+            .audio_context_impl()
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .suspend()
+        {
             Some(_) => {
                 let base_context = Trusted::new(&self.context);
                 let context = Trusted::new(self);
@@ -213,7 +219,13 @@ impl AudioContextMethods<crate::DomTypeHolder> for AudioContext {
 
         // Steps 4 and 5.
         let trusted_promise = TrustedPromise::from(&promise);
-        match self.context.audio_context_impl().lock().unwrap().close() {
+        match self
+            .context
+            .audio_context_impl()
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .close()
+        {
             Some(_) => {
                 let base_context = Trusted::new(&self.context);
                 let context = Trusted::new(self);

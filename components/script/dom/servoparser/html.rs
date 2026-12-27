@@ -102,7 +102,11 @@ impl Tokenizer {
         match self.inner.feed(input) {
             TokenizerResult::Done => TokenizerResult::Done,
             TokenizerResult::Script(script) => {
-                TokenizerResult::Script(DomRoot::from_ref(script.downcast().unwrap()))
+                if let Some(script) = script.downcast() {
+                    TokenizerResult::Script(DomRoot::from_ref(script))
+                } else {
+                    TokenizerResult::Done
+                }
             },
             TokenizerResult::EncodingIndicator(encoding) => {
                 TokenizerResult::EncodingIndicator(encoding)
@@ -303,24 +307,28 @@ pub(crate) fn serialize_html_fragment<S: Serializer>(
             },
             SerializationCommand::SerializeNonelement(n) => match n.type_id() {
                 NodeTypeId::DocumentType => {
-                    let doctype = n.downcast::<DocumentType>().unwrap();
-                    serializer.write_doctype(&doctype.name().str())?;
+                    if let Some(doctype) = n.downcast::<DocumentType>() {
+                        serializer.write_doctype(&doctype.name().str())?;
+                    }
                 },
 
                 NodeTypeId::CharacterData(CharacterDataTypeId::Text(_)) => {
-                    let cdata = n.downcast::<CharacterData>().unwrap();
-                    serializer.write_text(&cdata.data())?;
+                    if let Some(cdata) = n.downcast::<CharacterData>() {
+                        serializer.write_text(&cdata.data())?;
+                    }
                 },
 
                 NodeTypeId::CharacterData(CharacterDataTypeId::Comment) => {
-                    let cdata = n.downcast::<CharacterData>().unwrap();
-                    serializer.write_comment(&cdata.data())?;
+                    if let Some(cdata) = n.downcast::<CharacterData>() {
+                        serializer.write_comment(&cdata.data())?;
+                    }
                 },
 
                 NodeTypeId::CharacterData(CharacterDataTypeId::ProcessingInstruction) => {
-                    let pi = n.downcast::<ProcessingInstruction>().unwrap();
-                    let data = pi.upcast::<CharacterData>().data();
-                    serializer.write_processing_instruction(&pi.target().str(), &data)?;
+                    if let Some(pi) = n.downcast::<ProcessingInstruction>() {
+                        let data = pi.upcast::<CharacterData>().data();
+                        serializer.write_processing_instruction(&pi.target().str(), &data)?;
+                    }
                 },
 
                 NodeTypeId::DocumentFragment(_) | NodeTypeId::Attr => {},

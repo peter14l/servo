@@ -4,7 +4,6 @@
 
 use std::cell::{Cell, OnceCell};
 use std::cmp::min;
-use std::collections::hash_map::Entry::{Occupied, Vacant};
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::panic::AssertUnwindSafe;
 use std::sync::Arc;
@@ -179,13 +178,11 @@ impl AllPendingLoads {
 
     fn remove(&mut self, key: &LoadKey) -> Option<PendingLoad> {
         self.loads.remove(key).inspect(|pending_load| {
-            self.url_to_load_key
-                .remove(&(
-                    pending_load.url.clone(),
-                    pending_load.load_origin.clone(),
-                    pending_load.cors_setting,
-                ))
-                .unwrap();
+            let _ = self.url_to_load_key.remove(&(
+                pending_load.url.clone(),
+                pending_load.load_origin.clone(),
+                pending_load.cors_setting,
+            ));
         })
     }
 
@@ -195,27 +192,26 @@ impl AllPendingLoads {
         origin: ImmutableOrigin,
         cors_status: Option<CorsSettings>,
     ) -> CacheResult<'_> {
-        match self
-            .url_to_load_key
-            .entry((url.clone(), origin.clone(), cors_status))
-        {
-            Occupied(url_entry) => {
-                let load_key = url_entry.get();
-                CacheResult::Hit(*load_key, self.loads.get_mut(load_key).unwrap())
-            },
-            Vacant(url_entry) => {
-                let load_key = self.keygen.next();
-                url_entry.insert(load_key);
+        let key = (url.clone(), origin.clone(), cors_status);
 
-                let pending_load = PendingLoad::new(url, origin, cors_status);
-                match self.loads.entry(load_key) {
-                    Occupied(_) => unreachable!(),
-                    Vacant(load_entry) => {
-                        let mut_load = load_entry.insert(pending_load);
-                        CacheResult::Miss(Some((load_key, mut_load)))
-                    },
-                }
-            },
+        let hit_key = self
+            .url_to_load_key
+            .get(&key)
+            .copied()
+            .filter(|load_key| self.loads.contains_key(load_key));
+
+        if let Some(load_key) = hit_key {
+            match self.loads.get_mut(&load_key) {
+                Some(pending_load) => CacheResult::Hit(load_key, pending_load),
+                None => CacheResult::Miss(None),
+            }
+        } else {
+            // No mapping yet or stale mapping: create a fresh load and map it.
+            let load_key = self.keygen.next();
+            self.url_to_load_key.insert(key, load_key);
+            let pending_load = PendingLoad::new(url, origin, cors_status);
+            let mut_load = self.loads.entry(load_key).or_insert(pending_load);
+            CacheResult::Miss(Some((load_key, mut_load)))
         }
     }
 }
@@ -677,9 +673,11 @@ impl ImageCacheStore {
         let image_response = match load_result {
             LoadResult::LoadedRasterImage(raster_image) => {
                 assert!(raster_image.id.is_some());
-                ImageResponse::Loaded(Image::Raster(Arc::new(raster_image)), url.unwrap())
+                let Some(url) = url else { return };
+                ImageResponse::Loaded(Image::Raster(Arc::new(raster_image)), url)
             },
             LoadResult::LoadedVectorImage(vector_image) => {
+                let Some(url) = url else { return };
                 self.vector_images.insert(key, vector_image.clone());
                 let natural_dimensions = vector_image.svg_tree.size().to_int_size();
                 let metadata = ImageMetadata {
@@ -693,7 +691,7 @@ impl ImageCacheStore {
                     metadata,
                     cors_status: vector_image.cors_status,
                 };
-                ImageResponse::Loaded(Image::Vector(vector_image), url.unwrap())
+                ImageResponse::Loaded(Image::Vector(vector_image), url)
             },
             LoadResult::FailedToLoadOrDecode => ImageResponse::FailedToLoadOrDecode,
         };
@@ -1122,11 +1120,13 @@ impl ImageCache for ImageCacheImpl {
                 tinyskia_requested_size.width() as f32 / natural_size.width() as f32,
                 tinyskia_requested_size.height() as f32 / natural_size.height() as f32,
             );
-            let mut pixmap = tiny_skia::Pixmap::new(
+            let mut pixmap = match tiny_skia::Pixmap::new(
                 tinyskia_requested_size.width(),
                 tinyskia_requested_size.height(),
-            )
-            .unwrap();
+            ) {
+                Some(pixmap) => pixmap,
+                None => return,
+            };
 
             // Some SVG documents, primarily ones created by fuzzers, can cause resvg to fail
             // assertions and panic. We catch any panics in `resvg::render` here so that we don't

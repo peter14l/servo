@@ -90,12 +90,32 @@ impl CookieStorage {
 
         // https://www.ietf.org/id/draft-ietf-httpbis-cookie-alone-01.txt Step 2
         if !cookie.cookie.secure().unwrap_or(false) && !url.is_secure_scheme() {
-            let new_domain = cookie.cookie.domain().as_ref().unwrap().to_owned();
-            let new_path = cookie.cookie.path().as_ref().unwrap().to_owned();
+            let new_domain = cookie
+                .cookie
+                .domain()
+                .as_ref()
+                .map(|d| d.to_owned())
+                .unwrap_or_default();
+            let new_path = cookie
+                .cookie
+                .path()
+                .as_ref()
+                .map(|p| p.to_owned())
+                .unwrap_or_default();
 
             let any_overlapping = cookies.iter().any(|c| {
-                let existing_domain = c.cookie.domain().as_ref().unwrap().to_owned();
-                let existing_path = c.cookie.path().as_ref().unwrap().to_owned();
+                let existing_domain = c
+                    .cookie
+                    .domain()
+                    .as_ref()
+                    .map(|d| d.to_owned())
+                    .unwrap_or_default();
+                let existing_path = c
+                    .cookie
+                    .path()
+                    .as_ref()
+                    .map(|p| p.to_owned())
+                    .unwrap_or_default();
 
                 c.cookie.name() == cookie.cookie.name() &&
                     c.cookie.secure().unwrap_or(false) &&
@@ -203,7 +223,7 @@ impl CookieStorage {
         }
 
         // Step 11
-        if let Some(old_cookie) = old_cookie.unwrap() {
+        if let Ok(Some(old_cookie)) = old_cookie {
             // Step 11.3
             cookie.creation_time = old_cookie.creation_time;
         }

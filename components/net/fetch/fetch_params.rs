@@ -83,9 +83,10 @@ impl ConsumePreloadedResources for RequestClient {
         let preload_id = self.preloaded_resources.get(&key)?;
 
         // Step 4. Let entry be preloads[key].
-        let mut preloaded_resources_lock = preloaded_resources.lock();
-        let preloads = preloaded_resources_lock.as_mut().unwrap();
-        let preload_entry = preloads.get_mut(preload_id)?;
+        let Ok(mut preloaded_resources_lock) = preloaded_resources.lock() else {
+            return None;
+        };
+        let preload_entry = preloaded_resources_lock.get_mut(preload_id)?;
 
         // Step 5. Let consumerIntegrityMetadata be the result of parsing integrityMetadata.
         let consumer_integrity_metadata =

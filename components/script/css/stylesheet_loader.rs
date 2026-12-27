@@ -125,28 +125,30 @@ impl StylesheetContext {
         };
 
         let mut style_content = std::mem::take(&mut self.data).to_vec();
-        if let Some((input, mut output)) = create_temp_files() &&
-            execute_js_beautify(
-                input.path(),
-                output.try_clone().unwrap(),
-                BeautifyFileType::Css,
-            )
-        {
-            output.seek(std::io::SeekFrom::Start(0)).unwrap();
-            output.read_to_end(&mut style_content).unwrap();
+        if let Some((input, mut output)) = create_temp_files() {
+            let output_clone = match output.try_clone() {
+                Ok(clone) => clone,
+                Err(_) => match output.try_clone() {
+                    Ok(clone) => clone,
+                    Err(_) => return,
+                },
+            };
+            execute_js_beautify(input.path(), output_clone, BeautifyFileType::Css);
+            let _ = output.seek(std::io::SeekFrom::Start(0));
+            let _ = output.read_to_end(&mut style_content);
         }
         match create_output_file(unminified_dir, &file_url, None) {
             Ok(mut file) => {
-                file.write_all(&style_content).unwrap();
+                let _ = file.write_all(&style_content);
             },
             Err(why) => {
                 log::warn!("Could not store script {:?}", why);
             },
         }
 
-        self.data = Bytes::copy_from_slice(&style_content)
-            .try_into_mut()
-            .unwrap();
+        if let Ok(bytes) = Bytes::copy_from_slice(&style_content).try_into_mut() {
+            self.data = bytes;
+        }
     }
 
     fn empty_stylesheet(&self, document: &Document) -> Arc<Stylesheet> {
@@ -213,7 +215,9 @@ impl StylesheetContext {
         if !matches!(&self.source, StylesheetContextSource::LinkElement) {
             return true;
         }
-        let link = element.downcast::<HTMLLinkElement>().unwrap();
+        let Some(link) = element.downcast::<HTMLLinkElement>() else {
+            return false;
+        };
         self.request_generation_id
             .is_none_or(|generation| generation == link.get_request_generation_id())
     }

@@ -31,6 +31,9 @@ pub unsafe extern "C" fn servo_free(servo: *mut Servo) -> ServoError {
         if servo.is_null() {
             return ServoError::NullArgument;
         }
+        if !crate::handle_registry::unregister(servo, crate::handle_registry::HandleKind::Servo) {
+            return ServoError::InvalidArgument;
+        }
 
         // SAFETY: The caller is assumed to uphold the safety requirements
         // for `servo` documented above.
@@ -64,6 +67,9 @@ pub unsafe extern "C" fn servo_spin_event_loop(servo: *mut Servo) -> ServoError 
         if servo.is_null() {
             return ServoError::NullArgument;
         }
+        if !crate::handle_registry::is_live(servo, crate::handle_registry::HandleKind::Servo) {
+            return ServoError::InvalidArgument;
+        }
 
         // SAFETY: The caller is assumed to uphold the safety requirements
         // for `servo` documented above.
@@ -95,6 +101,9 @@ pub unsafe extern "C" fn servo_post_task(
     ServoError::catch_ffi(|| {
         if servo.is_null() {
             return ServoError::NullArgument;
+        }
+        if !crate::handle_registry::is_live(servo, crate::handle_registry::HandleKind::Servo) {
+            return ServoError::InvalidArgument;
         }
         let Some(callback) = callback else {
             return ServoError::NullArgument;
@@ -134,6 +143,9 @@ pub unsafe extern "C" fn servo_setup_logging(servo: *mut Servo) -> ServoError {
     ServoError::catch_ffi(|| {
         if servo.is_null() {
             return ServoError::NullArgument;
+        }
+        if !crate::handle_registry::is_live(servo, crate::handle_registry::HandleKind::Servo) {
+            return ServoError::InvalidArgument;
         }
 
         // SAFETY: The caller is assumed to uphold the safety requirements
@@ -182,6 +194,9 @@ pub unsafe extern "C" fn servo_set_preference_bool(
         if servo.is_null() {
             return ServoError::NullArgument;
         }
+        if !crate::handle_registry::is_live(servo, crate::handle_registry::HandleKind::Servo) {
+            return ServoError::InvalidArgument;
+        }
         if name.is_null() {
             return ServoError::NullArgument;
         }
@@ -224,6 +239,9 @@ pub unsafe extern "C" fn servo_set_preference_i64(
     ServoError::catch_ffi(|| {
         if servo.is_null() {
             return ServoError::NullArgument;
+        }
+        if !crate::handle_registry::is_live(servo, crate::handle_registry::HandleKind::Servo) {
+            return ServoError::InvalidArgument;
         }
         if name.is_null() {
             return ServoError::NullArgument;
@@ -268,6 +286,9 @@ pub unsafe extern "C" fn servo_set_preference_u64(
         if servo.is_null() {
             return ServoError::NullArgument;
         }
+        if !crate::handle_registry::is_live(servo, crate::handle_registry::HandleKind::Servo) {
+            return ServoError::InvalidArgument;
+        }
         if name.is_null() {
             return ServoError::NullArgument;
         }
@@ -310,6 +331,9 @@ pub unsafe extern "C" fn servo_set_preference_string(
     ServoError::catch_ffi(|| {
         if servo.is_null() {
             return ServoError::NullArgument;
+        }
+        if !crate::handle_registry::is_live(servo, crate::handle_registry::HandleKind::Servo) {
+            return ServoError::InvalidArgument;
         }
         if name.is_null() {
             return ServoError::NullArgument;

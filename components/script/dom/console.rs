@@ -143,7 +143,7 @@ impl Console {
                 .map(|worker| worker.worker_id());
             let devtools_message =
                 ScriptToDevtoolsControlMsg::ConsoleAPI(global.pipeline_id(), message, worker_id);
-            chan.send(devtools_message).unwrap();
+            chan.send(devtools_message).ok();
         }
     }
 
@@ -185,7 +185,9 @@ fn console_argument_from_handle_value(
         seen: &mut Vec<u64>,
     ) -> Result<DebuggerValue, ()> {
         if handle_value.is_string() {
-            let js_string = ptr::NonNull::new(handle_value.to_string()).unwrap();
+            let Some(js_string) = ptr::NonNull::new(handle_value.to_string()) else {
+                return Err(());
+            };
             let dom_string = unsafe { jsstr_to_string(cx, js_string) };
             return Ok(DebuggerValue::StringValue(dom_string));
         }
@@ -693,7 +695,9 @@ fn maybe_stringify_dom_object(cx: &mut JSContext, value: HandleValue) -> Option<
 fn apply_sprintf_substitutions(cx: &mut JSContext, messages: &[HandleValue]) -> (String, usize) {
     debug_assert!(!messages.is_empty() && messages[0].is_string());
 
-    let js_string = ptr::NonNull::new(messages[0].to_string()).unwrap();
+    let Some(js_string) = ptr::NonNull::new(messages[0].to_string()) else {
+        return (String::new(), 0);
+    };
     let format_string = unsafe { jsstr_to_string(cx, js_string) };
 
     let mut result = String::new();
@@ -717,7 +721,7 @@ fn apply_sprintf_substitutions(cx: &mut JSContext, messages: &[HandleValue]) -> 
                 }
             },
             Some('d') | Some('i') => {
-                let spec = chars.next().unwrap();
+                let spec = chars.next();
                 if arg_index < messages.len() {
                     let num = unsafe { ToNumber(cx, messages[arg_index]) };
                     if num.is_err() {
@@ -727,7 +731,9 @@ fn apply_sprintf_substitutions(cx: &mut JSContext, messages: &[HandleValue]) -> 
                     format_integer_substitution(&mut result, num);
                 } else {
                     result.push('%');
-                    result.push(spec);
+                    if let Some(c) = spec {
+                        result.push(c);
+                    }
                 }
             },
             Some('f') => {
@@ -744,13 +750,15 @@ fn apply_sprintf_substitutions(cx: &mut JSContext, messages: &[HandleValue]) -> 
                 }
             },
             Some('o') | Some('O') => {
-                let spec = chars.next().unwrap();
+                let spec = chars.next();
                 if arg_index < messages.len() {
                     result.push_str(&stringify_handle_value(cx, messages[arg_index]).str());
                     arg_index += 1;
                 } else {
                     result.push('%');
-                    result.push(spec);
+                    if let Some(c) = spec {
+                        result.push(c);
+                    }
                 }
             },
             Some('c') => {

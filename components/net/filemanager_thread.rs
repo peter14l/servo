@@ -17,6 +17,7 @@ use embedder_traits::{
 use headers::{ContentLength, ContentRange, ContentType, HeaderMap, HeaderMapExt, Range};
 use log::warn;
 use mime::Mime;
+use net_traits::NetworkError;
 use net_traits::blob_url_store::{BlobBuf, BlobTokenCommunicator, BlobURLStoreError};
 use net_traits::filemanager_thread::{
     FileManagerResult, FileManagerThreadError, FileManagerThreadMsg, FileTokenCheck,
@@ -165,7 +166,7 @@ impl FileManager {
                     let embedder_control_msg = store
                         .select_files(control_id, file_picker_request, embedder)
                         .await;
-                    response_sender.send(embedder_control_msg).unwrap();
+                    let _ = response_sender.send(embedder_control_msg);
                 });
             },
             FileManagerThreadMsg::ReadFile(sender, id, origin) => {
@@ -222,7 +223,15 @@ impl FileManager {
                     return;
                 }
                 let length = {
-                    let buffer = reader.fill_buf().unwrap();
+                    let buffer = match reader.fill_buf() {
+                        Ok(buffer) => buffer,
+                        Err(error) => {
+                            let _ = done_sender.send(Data::Error(NetworkError::ResourceLoadError(
+                                error.to_string(),
+                            )));
+                            return;
+                        },
+                    };
                     let mut buffer_len = buffer.len();
                     if let ResponseBody::Receiving(ref mut body) = *res_body.lock() {
                         let offset = usize::min(

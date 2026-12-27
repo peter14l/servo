@@ -30,9 +30,9 @@ fn main() {
         );
         std::fs::copy(
             script_bindings_out_dir.join(file),
-            out_dir.join(file.file_name().unwrap()),
+            out_dir.join(file.file_name().expect("file should have a name")),
         )
-        .unwrap();
+        .expect("failed to copy bindings file");
     });
     // copy ConcreteBindings folder
     let _ = std::fs::create_dir(out_dir.join("ConcreteBindings"));
@@ -42,7 +42,7 @@ fn main() {
         script_concrete_bindings_out_dir.display()
     );
     std::fs::read_dir(script_concrete_bindings_out_dir)
-        .unwrap()
+        .expect("failed to read ConcreteBindings directory")
         .filter_map(|res| res.map(|e| e.path()).ok())
         .filter(|path| path.is_file())
         .for_each(|file| {
@@ -50,8 +50,8 @@ fn main() {
                 &file,
                 out_dir
                     .join("ConcreteBindings")
-                    .join(file.file_name().unwrap()),
+                    .join(file.file_name().expect("file should have a name")),
             )
-            .unwrap();
+            .expect("failed to copy ConcreteBindings file");
         });
 }

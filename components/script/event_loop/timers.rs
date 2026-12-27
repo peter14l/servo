@@ -414,8 +414,9 @@ impl OneshotTimers {
         };
         {
             let mut timers = self.timers.borrow_mut();
-            let insertion_index = timers.binary_search(&timer).err().unwrap();
-            timers.insert(insertion_index, timer);
+            if let Err(insertion_index) = timers.binary_search(&timer) {
+                timers.insert(insertion_index, timer);
+            }
         }
 
         if self.is_next_timer(new_handle) {
@@ -458,10 +459,16 @@ impl OneshotTimers {
         let base_time = self.base_time();
 
         // Since the event id was the expected one, at least one timer should be due.
-        if base_time < self.timers.borrow().back().unwrap().data.scheduled_for {
+        let timers = self.timers.borrow();
+        let Some(back_timer) = timers.back() else {
+            warn!("Unexpected timing!");
+            return;
+        };
+        if base_time < back_timer.data.scheduled_for {
             warn!("Unexpected timing!");
             return;
         }
+        drop(timers);
 
         // select timers to run to prevent firing timers
         // that were installed during fire of another timer
@@ -512,11 +519,11 @@ impl OneshotTimers {
                             callback: timer.callback.into_traced(),
                         }));
                         let mut timers = self.timers.borrow_mut();
-                        let idx = timers
-                            .binary_search(rein.as_ref(cx.no_gc()).as_ref().unwrap())
-                            .err()
-                            .unwrap();
-                        timers.insert(idx, rein.take().unwrap());
+                        if let Err(idx) =
+                            timers.binary_search(rein.as_ref(cx.no_gc()).as_ref().unwrap())
+                        {
+                            timers.insert(idx, rein.take().unwrap());
+                        }
                         continue;
                     }
 

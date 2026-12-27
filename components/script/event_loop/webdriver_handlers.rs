@@ -131,7 +131,11 @@ fn is_disabled(element: &Element) -> bool {
                 if node.is::<HTMLOptGroupElement>() || node.is::<HTMLSelectElement>() {
                     // Step 1.1.1. If `ancestor` is an optgroup element or `ancestor` is a select element,
                     // and `ancestor` is actually disabled, return true.
-                    node.downcast::<Element>().unwrap().is_actually_disabled()
+                    if let Some(element) = node.downcast::<Element>() {
+                        element.is_actually_disabled()
+                    } else {
+                        false
+                    }
                 } else {
                     false
                 }
@@ -853,7 +857,9 @@ pub(crate) fn handle_find_elements_css_selector(
                     }),
             )
             .unwrap(),
-        Err(error) => reply.send(Err(error)).unwrap(),
+        Err(error) => {
+            let _ = reply.send(Err(error));
+        },
     }
 }
 
@@ -866,15 +872,17 @@ pub(crate) fn handle_find_elements_link_text(
     reply: GenericSender<Result<Vec<String>, ErrorStatus>>,
 ) {
     match retrieve_document_and_check_root_existence(documents, pipeline) {
-        Ok(document) => reply
-            .send(all_matching_links(
+        Ok(document) => {
+            let _ = reply.send(all_matching_links(
                 cx,
                 document.upcast::<Node>(),
                 selector,
                 partial,
-            ))
-            .unwrap(),
-        Err(error) => reply.send(Err(error)).unwrap(),
+            ));
+        },
+        Err(error) => {
+            let _ = reply.send(Err(error));
+        },
     }
 }
 
@@ -886,14 +894,16 @@ pub(crate) fn handle_find_elements_tag_name(
     reply: GenericSender<Result<Vec<String>, ErrorStatus>>,
 ) {
     match retrieve_document_and_check_root_existence(documents, pipeline) {
-        Ok(document) => reply
-            .send(Ok(document
+        Ok(document) => {
+            let _ = reply.send(Ok(document
                 .GetElementsByTagName(cx, DOMString::from(selector))
                 .elements_iter(cx.no_gc())
                 .map(|x| x.upcast::<Node>().unique_id(pipeline))
-                .collect::<Vec<String>>()))
-            .unwrap(),
-        Err(error) => reply.send(Err(error)).unwrap(),
+                .collect::<Vec<String>>()));
+        },
+        Err(error) => {
+            let _ = reply.send(Err(error));
+        },
     }
 }
 
@@ -965,16 +975,18 @@ pub(crate) fn handle_find_elements_xpath_selector(
     reply: GenericSender<Result<Vec<String>, ErrorStatus>>,
 ) {
     match retrieve_document_and_check_root_existence(documents, pipeline) {
-        Ok(document) => reply
-            .send(find_elements_xpath_strategy(
+        Ok(document) => {
+            let _ = reply.send(find_elements_xpath_strategy(
                 cx,
                 &document,
                 document.upcast::<Node>(),
                 selector,
                 pipeline,
-            ))
-            .unwrap(),
-        Err(error) => reply.send(Err(error)).unwrap(),
+            ));
+        },
+        Err(error) => {
+            let _ = reply.send(Err(error));
+        },
     }
 }
 
@@ -1399,7 +1411,8 @@ pub(crate) fn handle_get_computed_role(
     reply: GenericSender<Result<Option<String>, ErrorStatus>>,
 ) {
     if !pref!(accessibility_enabled) {
-        return reply.send(Err(ErrorStatus::UnsupportedOperation)).unwrap();
+        let _ = reply.send(Err(ErrorStatus::UnsupportedOperation));
+        return;
     }
     reply
         .send(
@@ -1511,7 +1524,8 @@ pub(crate) fn handle_add_cookie(
     let document = match documents.find_document(pipeline) {
         Some(document) => document,
         None => {
-            return reply.send(Err(ErrorStatus::NoSuchWindow)).unwrap();
+            let _ = reply.send(Err(ErrorStatus::NoSuchWindow));
+            return;
         },
     };
     let url = document.url();
@@ -1560,17 +1574,17 @@ pub(crate) fn handle_delete_cookies(
     let document = match documents.find_document(pipeline) {
         Some(document) => document,
         None => {
-            return reply.send(Err(ErrorStatus::UnknownError)).unwrap();
+            let _ = reply.send(Err(ErrorStatus::UnknownError));
+            return;
         },
     };
     let url = document.url();
-    document
+    let _ = document
         .window()
         .as_global_scope()
         .resource_threads()
-        .send(DeleteCookies(Some(url), None))
-        .unwrap();
-    reply.send(Ok(())).unwrap();
+        .send(DeleteCookies(Some(url), None));
+    let _ = reply.send(Ok(()));
 }
 
 /// <https://w3c.github.io/webdriver/#delete-cookie>
@@ -1583,17 +1597,17 @@ pub(crate) fn handle_delete_cookie(
     let document = match documents.find_document(pipeline) {
         Some(document) => document,
         None => {
-            return reply.send(Err(ErrorStatus::UnknownError)).unwrap();
+            let _ = reply.send(Err(ErrorStatus::UnknownError));
+            return;
         },
     };
     let url = document.url();
-    document
+    let _ = document
         .window()
         .as_global_scope()
         .resource_threads()
-        .send(DeleteCookie(url, name))
-        .unwrap();
-    reply.send(Ok(())).unwrap();
+        .send(DeleteCookie(url, name));
+    let _ = reply.send(Ok(()));
 }
 
 pub(crate) fn handle_get_title(

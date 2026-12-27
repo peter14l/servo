@@ -482,10 +482,10 @@ impl<'dom> style::dom::TElement for ServoDangerousStyleElement<'dom> {
         let host = unsafe {
             let ptr = opaque_host.to_ptr().as_ptr() as *const JSObject;
             let untrusted_address = UntrustedNodeAddress::from_id(ptr as usize);
-            let node = Node::from_untrusted_node_address(untrusted_address);
+            let node = Node::from_untrusted_node_address(untrusted_address)?;
             let trusted_address = node.to_trusted_node_address();
             let servo_layout_node = ServoLayoutNode::new(&trusted_address);
-            servo_layout_node.as_element().unwrap()
+            servo_layout_node.as_element()?
         };
         host.shadow_root()?.implicit_scope_for_sheet(sheet_index)
     }
@@ -748,7 +748,10 @@ impl<'dom> ::selectors::Element for ServoDangerousStyleElement<'dom> {
             .all(|node| match node.node.type_id_for_layout() {
                 NodeTypeId::Element(..) => false,
                 NodeTypeId::CharacterData(CharacterDataTypeId::Text(..)) => {
-                    node.node.downcast().unwrap().data_for_layout().is_empty()
+                    let Some(text_node) = node.node.downcast() else {
+                        return false;
+                    };
+                    text_node.data_for_layout().is_empty()
                 },
                 _ => true,
             })

@@ -501,11 +501,21 @@ fn set_request_cookies(
     }
 }
 
-fn set_cookie_for_url(cookie_jar: &RwLock<CookieStorage>, request: &ServoUrl, cookie_val: &str) {
+fn set_cookie_for_url(
+    cookie_jar: &RwLock<CookieStorage>,
+    request: &ServoUrl,
+    cookie_val: &str,
+    partition_key: Option<&str>,
+) {
     let mut cookie_jar = cookie_jar.write();
     let source = CookieSource::HTTP;
 
-    if let Some(cookie) = ServoCookie::from_cookie_string(cookie_val, request, source) {
+    if let Some(cookie) = ServoCookie::from_cookie_string_with_partition(
+        cookie_val,
+        request,
+        source,
+        partition_key.map(str::to_owned),
+    ) {
         cookie_jar.push(cookie, request, source);
     }
 }
@@ -514,6 +524,7 @@ fn set_cookies_from_headers(
     url: &ServoUrl,
     headers: &HeaderMap,
     cookie_jar: &RwLock<CookieStorage>,
+    partition_key: Option<&str>,
 ) {
     for cookie in headers.get_all(header::SET_COOKIE) {
         let cookie_bytes = cookie.as_bytes();
@@ -521,7 +532,7 @@ fn set_cookies_from_headers(
             continue;
         }
         if let Ok(cookie_str) = std::str::from_utf8(cookie_bytes) {
-            set_cookie_for_url(cookie_jar, url, cookie_str);
+            set_cookie_for_url(cookie_jar, url, cookie_str, partition_key);
         }
     }
 }
@@ -869,7 +880,14 @@ fn obtain_response_setup_router_callback(
     sink: BodySink,
     fetch_terminated: UnboundedSender<bool>,
 ) -> Result<(), NetworkError> {
-    let (body_chan, body_port) = ipc::channel().unwrap();
+    let (body_chan, body_port) = match ipc::channel() {
+        Ok((chan, port)) => (chan, port),
+        Err(error) => {
+            // ipc_channel::ipc::channel returns io::Error (not IpcError), so log it directly.
+            log::warn!("Failed to create the request body channel: {error}");
+            return Err(request_body_stream_closed_error("create body channel"));
+        },
+    };
 
     {
         let mut lock = chunk_requester.lock();
@@ -906,7 +924,10 @@ fn obtain_response_setup_router_callback(
         body_port,
         Box::new(move |message| {
             info!("Received message");
-            let bytes = match message.unwrap() {
+            let Ok(message) = message else {
+                return;
+            };
+            let bytes = match message {
                 BodyChunkResponse::Chunk(bytes) => bytes,
                 BodyChunkResponse::Done => {
                     // Step 2.2.2. If fetchParams’s process request end-of-body is non-null,
@@ -1642,9 +1663,11 @@ async fn http_network_or_cache_fetch(
     // Step 8.15: If httpRequest’s header list does not contain `User-Agent`, then user agents
     // should append (`User-Agent`, default `User-Agent` value) to httpRequest’s header list.
     if !http_request.headers.contains_key(header::USER_AGENT) {
-        http_request
-            .headers
-            .typed_insert::<UserAgent>(context.user_agent.parse().unwrap());
+        if let Ok(user_agent) = context.user_agent.parse::<UserAgent>() {
+            http_request.headers.typed_insert::<UserAgent>(user_agent);
+        } else {
+            log::warn!("Invalid User-Agent string: {}", context.user_agent);
+        }
     }
 
     // Private search: this is the last point at which the default User-Agent is
@@ -2336,11 +2359,14 @@ async fn http_network_fetch(
             // https://fetch.spec.whatwg.org/#websocket-opening-handshake
 
             let (resource_event_sender, dom_action_receiver) = {
-                let mut websocket_chan = context.websocket_chan.as_ref().unwrap().lock();
-                (
-                    websocket_chan.sender.clone(),
-                    websocket_chan.receiver.take().unwrap(),
-                )
+                let Some(websocket_chan) = context.websocket_chan.as_ref() else {
+                    return Response::network_error(NetworkError::ConnectionFailure);
+                };
+                let mut websocket_chan = websocket_chan.lock();
+                let Some(dom_action_receiver) = websocket_chan.receiver.take() else {
+                    return Response::network_error(NetworkError::ConnectionFailure);
+                };
+                (websocket_chan.sender.clone(), dom_action_receiver)
             };
 
             let mut tls_config = create_tls_config(
@@ -2665,7 +2691,13 @@ async fn http_network_fetch(
     // TODO this step isn't possible yet
     // Step 15
     if credentials_flag {
-        set_cookies_from_headers(&url, &response.headers, &context.state.cookie_jar);
+        let partition_key = same_site_context_for_request(request).partition_key;
+        set_cookies_from_headers(
+            &url,
+            &response.headers,
+            &context.state.cookie_jar,
+            partition_key.as_deref(),
+        );
     }
     context
         .state

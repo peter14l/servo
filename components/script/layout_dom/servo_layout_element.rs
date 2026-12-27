@@ -169,9 +169,12 @@ impl<'dom> LayoutElement<'dom> for ServoLayoutElement<'dom> {
                 // cached before.
                 match pseudo_element.cascade_type() {
                     // Already computed during the cascade.
-                    PseudoElementCascadeType::Eager => {
-                        data.styles.pseudos.get(&pseudo_element).unwrap().clone()
-                    },
+                    PseudoElementCascadeType::Eager => data
+                        .styles
+                        .pseudos
+                        .get(&pseudo_element)
+                        .cloned()
+                        .unwrap_or_else(|| base_style.clone()),
                     PseudoElementCascadeType::Precomputed => context
                         .stylist
                         .precomputed_values_for_pseudo::<ServoDangerousStyleElement<'dom>>(

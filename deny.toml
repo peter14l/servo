@@ -42,56 +42,58 @@ ignore = [
     # Temporary suppressions below: each advisory affects a version already
     # present at this revision. These are tracking items, not fixes; a
     # dependency-upgrade follow-up is required for every entry.
+    #
+    # Batch 2 (production hardening): treat this list as a burn-down backlog.
+    # Remove entries as dependency upgrades land; do not add new ignores without
+    # owner + expiry issue/runbook reference.
+    #
+    # Format: "RUSTSEC-YYYY-NNNN",  # <crate> <version> — <reason>, owner: <team>, expires: <YYYY-MM-DD>
 
     # Unmaintained crates: tracking upstream replacement/migration; the
     # dependency is already present at this revision.
-    # chrono 0.4.45.
+    # chrono 0.4.45 — unmaintained; migrate to time crate (owner: servo-deps, expires: 2027-06-01).
     "RUSTSEC-2026-0543",
-    # zbus_names 4.3.4.
+    # zbus_names 4.3.4 — unmaintained (owner: servo-deps, expires: 2027-06-01).
     "RUSTSEC-2026-0371",
-    # zvariant 5.15.0.
+    # zvariant 5.15.0 — unmaintained (owner: servo-deps, expires: 2027-06-01).
     "RUSTSEC-2026-0370",
-    # zvariant_derive 5.15.0.
+    # zvariant_derive 5.15.0 — unmaintained (owner: servo-deps, expires: 2027-06-01).
     "RUSTSEC-2026-0372",
 
     # Tracking upstream patch; dependency is already present at this revision.
-    # cookie 0.16.2 and 0.18.2 (one advisory covers both versions).
+    # cookie 0.16.2 and 0.18.2 — CVE pending upstream patch (owner: servo-security, expires: 2027-03-01).
     "RUSTSEC-2026-0594",
-    # url 2.5.8.
+    # url 2.5.8 — CVE pending upstream patch (owner: servo-security, expires: 2027-03-01).
     "RUSTSEC-2026-0592",
 
     # Tracking upstream patch; dependency is already present at this revision.
-    # crypto-bigint 0.7.5.
-    "RUSTSEC-2026-0387",
-    # ctutils 0.4.3.
-    "RUSTSEC-2026-0385",
-    # libsqlite3-sys 0.36.0.
+    # libsqlite3-sys 0.36.0 — CVE pending upstream patch (owner: servo-security, expires: 2027-03-01).
     "RUSTSEC-2026-0459",
-    # libz-sys 1.1.29 (build-script environment leak).
+    # libz-sys 1.1.29 — build-script env leak (owner: servo-security, expires: 2027-03-01).
     "RUSTSEC-2026-0418",
-    # libz-sys 1.1.29 (heap buffer overflow).
+    # libz-sys 1.1.29 — heap buffer overflow (HIGH) (owner: servo-security, expires: 2026-12-31).
     "RUSTSEC-2026-0544",
-    # rustls 0.23.45 (four separate advisories).
+    # rustls 0.23.45 — CVE pending upstream patch (owner: servo-security, expires: 2027-03-01).
     "RUSTSEC-2026-0346",
     "RUSTSEC-2026-0347",
     "RUSTSEC-2026-0348",
     "RUSTSEC-2026-0349",
-    # rustls-webpki 0.103.15.
+    # rustls-webpki 0.103.15 — CVE pending upstream patch (owner: servo-security, expires: 2027-03-01).
     "RUSTSEC-2026-0382",
-    # webpki-root-certs 1.0.9.
+    # webpki-root-certs 1.0.9 — CVE pending upstream patch (owner: servo-security, expires: 2027-03-01).
     "RUSTSEC-2026-0383",
-    # webpki-roots 1.0.9.
+    # webpki-roots 1.0.9 — CVE pending upstream patch (owner: servo-security, expires: 2027-03-01).
     "RUSTSEC-2026-0381",
-    # tokio 1.53.2 (I/O safety).
+    # tokio 1.53.2 — I/O safety CVE pending upstream patch (owner: servo-security, expires: 2027-03-01).
     "RUSTSEC-2026-0386",
 
     # Tracking upstream patch; dependency is already present at this revision.
-    # zstd 0.14.2.
+    # zstd 0.14.2 — CVE pending upstream patch (owner: servo-security, expires: 2027-03-01).
     "RUSTSEC-2026-0391",
-    # zstd-safe 8.1.0 (two separate advisories).
+    # zstd-safe 8.1.0 — CVE pending upstream patch (owner: servo-security, expires: 2027-03-01).
     "RUSTSEC-2026-0398",
     "RUSTSEC-2026-0403",
-    # zstd-sys 2.1.1+zstd.1.5.7.
+    # zstd-sys 2.1.1+zstd.1.5.7 — CVE pending upstream patch (owner: servo-security, expires: 2027-03-01).
     "RUSTSEC-2026-0410",
 ]
 

@@ -1,0 +1,16 @@
+name: Install Servo Linux system dependencies
+description: Install the system libraries needed to build and check Servo on Ubuntu.
+runs:
+  using: composite
+  steps:
+    - run: |
+        sudo apt-get update
+        sudo apt-get install -y --no-install-recommends \
+          pkg-config \
+          libfontconfig1-dev libfreetype6-dev libharfbuzz-dev libgraphite2-dev \
+          libpango1.0-dev libcairo2-dev libjpeg-dev libpng-dev libwebp-dev \
+          libssl-dev libdbus-1-dev \
+          libx11-dev libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev \
+          libegl1-mesa-dev libgl1-mesa-dev libgbm-dev \
+          libasound2-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev
+      shell: bash

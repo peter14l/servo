@@ -31,7 +31,9 @@ impl From<&Row<'_>> for DiskCacheMetadata {
     fn from(row: &Row) -> Self {
         let s: String = row.get_unwrap("key");
         Self {
-            key: CacheKey::from_url(ServoUrl::parse(&s).unwrap()),
+            key: CacheKey::from_url(ServoUrl::parse(&s).unwrap_or_else(|_| {
+                ServoUrl::parse("about:blank").expect("about:blank is a valid URL")
+            })),
             size: row.get_unwrap("size"),
         }
     }
@@ -159,11 +161,17 @@ impl DiskCache {
                     error!("Could not get disk data");
                     return (None, MemoryCacheLifecycle::empty());
                 };
-                let entries = st
+                let entries = match st
                     .query_map(&*values.as_params(), |row| Ok(DiskCacheMetadata::from(row)))
-                    .unwrap()
-                    .map(|entry| entry.unwrap())
-                    .collect::<VecDeque<_>>();
+                {
+                    Ok(entries) => entries
+                        .filter_map(|entry| entry.ok())
+                        .collect::<VecDeque<_>>(),
+                    Err(_) => {
+                        error!("Could not query disk cache entries");
+                        return (None, MemoryCacheLifecycle::empty());
+                    },
+                };
 
                 let size = entries.iter().map(|entry| entry.size).sum();
                 (entries, size)

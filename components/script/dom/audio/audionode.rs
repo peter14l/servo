@@ -68,7 +68,7 @@ impl AudioNode {
         let node_id = context
             .audio_context_impl()
             .lock()
-            .unwrap()
+            .unwrap_or_else(|e| e.into_inner())
             .create_node(node_type, ch);
 
         if node_id.is_none() {
@@ -112,7 +112,7 @@ impl AudioNode {
             self.context
                 .audio_context_impl()
                 .lock()
-                .unwrap()
+                .unwrap_or_else(|e| e.into_inner())
                 .message_node(node_id, message);
         }
     }
@@ -150,7 +150,7 @@ impl AudioNodeMethods<crate::DomTypeHolder> for AudioNode {
         self.context
             .audio_context_impl()
             .lock()
-            .unwrap()
+            .unwrap_or_else(|e| e.into_inner())
             .connect_ports(source_id.output(output), dest_id.input(input));
 
         Ok(DomRoot::from_ref(destination))
@@ -178,7 +178,7 @@ impl AudioNodeMethods<crate::DomTypeHolder> for AudioNode {
         self.context
             .audio_context_impl()
             .lock()
-            .unwrap()
+            .unwrap_or_else(|e| e.into_inner())
             .connect_ports(
                 source_id.output(output),
                 param_node.param(dest.param_type()),
@@ -193,7 +193,7 @@ impl AudioNodeMethods<crate::DomTypeHolder> for AudioNode {
             self.context
                 .audio_context_impl()
                 .lock()
-                .unwrap()
+                .unwrap_or_else(|e| e.into_inner())
                 .disconnect_all_from(node_id);
         }
         Ok(())
@@ -205,7 +205,7 @@ impl AudioNodeMethods<crate::DomTypeHolder> for AudioNode {
             self.context
                 .audio_context_impl()
                 .lock()
-                .unwrap()
+                .unwrap_or_else(|e| e.into_inner())
                 .disconnect_output(node_id.output(out));
         }
         Ok(())
@@ -217,7 +217,7 @@ impl AudioNodeMethods<crate::DomTypeHolder> for AudioNode {
             self.context
                 .audio_context_impl()
                 .lock()
-                .unwrap()
+                .unwrap_or_else(|e| e.into_inner())
                 .disconnect_between(from_node, to_node);
         }
         Ok(())
@@ -229,7 +229,7 @@ impl AudioNodeMethods<crate::DomTypeHolder> for AudioNode {
             self.context
                 .audio_context_impl()
                 .lock()
-                .unwrap()
+                .unwrap_or_else(|e| e.into_inner())
                 .disconnect_output_between(from_node.output(out), to_node);
         }
         Ok(())
@@ -241,7 +241,7 @@ impl AudioNodeMethods<crate::DomTypeHolder> for AudioNode {
             self.context
                 .audio_context_impl()
                 .lock()
-                .unwrap()
+                .unwrap_or_else(|e| e.into_inner())
                 .disconnect_output_between_to(from_node.output(out), to_node.input(inp));
         }
         Ok(())
@@ -253,7 +253,7 @@ impl AudioNodeMethods<crate::DomTypeHolder> for AudioNode {
             self.context
                 .audio_context_impl()
                 .lock()
-                .unwrap()
+                .unwrap_or_else(|e| e.into_inner())
                 .disconnect_to(from_node, param_node.param(param.param_type()));
         }
         Ok(())
@@ -265,7 +265,7 @@ impl AudioNodeMethods<crate::DomTypeHolder> for AudioNode {
             self.context
                 .audio_context_impl()
                 .lock()
-                .unwrap()
+                .unwrap_or_else(|e| e.into_inner())
                 .disconnect_output_between_to(
                     from_node.output(out),
                     param_node.param(param.param_type()),

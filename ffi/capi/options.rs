@@ -461,6 +461,9 @@ pub unsafe extern "C" fn servo_options_set_hang_monitor_kill_script(
 /// Returns `ServoError::InvalidArgument` if `options` is not a live handle:
 /// never created, already freed, or not an options handle at all.
 /// Returns `ServoError::NullArgument` if `options` is null.
+/// Returns `ServoError::InvalidArgument` if `sandbox` is `true` but sandboxing
+/// is not supported on this platform/build — a sandbox that cannot be created
+/// must never be silently reported as active.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn servo_options_set_sandbox(
     options: *mut ServoOptions,
@@ -474,6 +477,17 @@ pub unsafe extern "C" fn servo_options_set_sandbox(
         // or a pointer to something that is not an options handle) instead of
         // dereferencing it.
         if !crate::handle_registry::is_live(options, crate::handle_registry::HandleKind::Options) {
+            return ServoError::InvalidArgument;
+        }
+
+        // S3.1: never pretend a sandbox is active when this build cannot
+        // create one. Enabling sandbox on an unsupported platform returns an
+        // error instead of silently leaving content unprotected.
+        if sandbox && !crate::servo_capi_is_sandboxing_supported() {
+            warn!(
+                "servo_options_set_sandbox(true) refused: sandboxing is not supported on this \
+                 platform/build; content will run unsandboxed"
+            );
             return ServoError::InvalidArgument;
         }
 
@@ -527,8 +541,14 @@ pub unsafe extern "C" fn servo_options_set_temporary_storage(
     })
 }
 
-/// Enables or disables the option to ignore SSL certificate
+/// Enables or disables the option to ignore TLS certificate
 /// validation errors.
+///
+/// **INSECURE / DEBUG ONLY:** when enabled, Servo accepts invalid TLS
+/// certificates. This disables transport authentication and must not be used
+/// for untrusted web content or production embedding. Embedders should leave
+/// this disabled (the default) and only enable it for controlled local
+/// debugging with trusted endpoints.
 ///
 /// `options` is a handle to a `ServoOptions` object.
 /// The ownership of `options` remains with the caller after the call.
@@ -559,6 +579,21 @@ pub unsafe extern "C" fn servo_options_set_ignore_certificate_errors(
         // dereferencing it.
         if !crate::handle_registry::is_live(options, crate::handle_registry::HandleKind::Options) {
             return ServoError::InvalidArgument;
+        }
+
+        if ignore_certificate_errors {
+            let allowed = std::env::var("SERVO_ALLOW_INSECURE_CERTS")
+                .map(|v| matches!(v.as_str(), "1" | "true" | "TRUE" | "yes" | "YES"))
+                .unwrap_or(false);
+            if !allowed {
+                warn!(
+                    "servo_options_set_ignore_certificate_errors(true) refused: SERVO_ALLOW_INSECURE_CERTS is not set;                      keeping certificate validation enabled"
+                );
+                return ServoError::InvalidArgument;
+            }
+            warn!(
+                "servo_options_set_ignore_certificate_errors(true): TLS certificate validation is disabled;                  this is insecure and must not be used for untrusted content (allowed by SERVO_ALLOW_INSECURE_CERTS)"
+            );
         }
 
         // SAFETY: The caller is assumed to uphold the safety requirements

@@ -772,10 +772,8 @@ impl ScriptThread {
     pub(crate) fn custom_element_reaction_stack() -> Rc<CustomElementReactionStack> {
         with_optional_script_thread(|script_thread| {
             script_thread
-                .as_ref()
-                .unwrap()
-                .custom_element_reaction_stack
-                .clone()
+                .map(|st| st.custom_element_reaction_stack.clone())
+                .unwrap_or_else(|| Rc::new(CustomElementReactionStack::new()))
         })
     }
 
@@ -2010,7 +2008,9 @@ impl ScriptThread {
                 reason,
                 msg,
             } => {
-                let global = self.documents.borrow().find_global(pipeline_id).unwrap();
+                let Some(global) = self.documents.borrow().find_global(pipeline_id) else {
+                    return;
+                };
                 let _ac = enter_auto_realm(cx, &*global);
                 global.gpu_device_lost(device, reason, msg);
             },
@@ -2019,7 +2019,9 @@ impl ScriptThread {
                 pipeline_id,
                 error,
             } => {
-                let global = self.documents.borrow().find_global(pipeline_id).unwrap();
+                let Some(global) = self.documents.borrow().find_global(pipeline_id) else {
+                    return;
+                };
                 let _ac = enter_auto_realm(cx, &*global);
                 global.handle_uncaptured_gpu_error(device, error);
             },
@@ -4394,7 +4396,7 @@ impl ScriptThread {
                 msg,
             };
             let message = ScriptToDevtoolsControlMsg::ReportCSSError(pipeline_id, css_error);
-            sender.send(message).unwrap();
+            let _ = sender.send(message);
         }
     }
 
@@ -4413,7 +4415,9 @@ impl ScriptThread {
                         TargetSnapshotParams::default(),
                     ),
                 ))
-                .unwrap();
+                .unwrap_or_else(|e| {
+                    log::warn!("Failed to send LoadUrl to constellation: {e:?}");
+                });
         }
     }
 
@@ -4435,7 +4439,9 @@ impl ScriptThread {
                         ),
                     ),
                 ))
-                .unwrap();
+                .unwrap_or_else(|e| {
+                    log::warn!("Failed to send TraverseHistory to constellation: {e:?}");
+                });
         }
     }
 

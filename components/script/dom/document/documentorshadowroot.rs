@@ -200,7 +200,8 @@ impl DocumentOrShadowRoot {
         // SAFETY: This is safe because `Self::query_elements_from_point` has ensured that
         // layout has run and any OpaqueNodes that no longer refer to real nodes are gone.
         let address = UntrustedNodeAddress(result.node.0 as *const c_void);
-        let node = unsafe { node::from_untrusted_node_address(address) };
+        let resolved = unsafe { node::from_untrusted_node_address(address) };
+        let node = resolved?;
 
         self.retarget_hit_test_result(this, &node)
     }
@@ -245,8 +246,8 @@ impl DocumentOrShadowRoot {
                 // SAFETY: This is safe because `Self::query_elements_from_point` has ensured that
                 // layout has run and any OpaqueNodes that no longer refer to real nodes are gone.
                 let address = UntrustedNodeAddress(result.node.0 as *const c_void);
-                let node = unsafe { node::from_untrusted_node_address(address) };
-                self.retarget_hit_test_result(this, &node)
+                let resolved = unsafe { node::from_untrusted_node_address(address) };
+                resolved.and_then(|node| self.retarget_hit_test_result(this, &node))
             })
             .collect();
 

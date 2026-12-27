@@ -135,6 +135,7 @@ impl OfflineAudioContextMethods<crate::DomTypeHolder> for OfflineAudioContext {
     }
 
     /// <https://webaudio.github.io/web-audio-api/#dom-offlineaudiocontext-startrendering>
+    #[cfg_attr(crown, allow(crown::unrooted_must_root))]
     fn StartRendering(&self, cx: &mut CurrentRealm) -> RootedPromise {
         let promise = Promise::new_in_realm(cx);
         if self.rendering_started.get() {
@@ -152,13 +153,13 @@ impl OfflineAudioContextMethods<crate::DomTypeHolder> for OfflineAudioContext {
         self.context
             .audio_context_impl()
             .lock()
-            .unwrap()
+            .unwrap_or_else(|e| e.into_inner())
             .set_eos_callback(Box::new(move |buffer| {
                 processed_audio_
                     .lock()
-                    .unwrap()
+                    .unwrap_or_else(|e| e.into_inner())
                     .extend_from_slice((*buffer).as_ref());
-                let _ = sender.lock().unwrap().send(());
+                let _ = sender.lock().unwrap_or_else(|e| e.into_inner()).send(());
             }));
 
         let this = Trusted::new(self);
@@ -167,13 +168,13 @@ impl OfflineAudioContextMethods<crate::DomTypeHolder> for OfflineAudioContext {
             .task_manager()
             .dom_manipulation_task_source()
             .to_sendable();
-        Builder::new()
+        if let Err(e) = Builder::new()
             .name("OfflineACResolver".to_owned())
             .spawn(move || {
                 let _ = receiver.recv();
                 task_source.queue(task!(resolve: move |cx| {
                     let this = this.root();
-                    let processed_audio = processed_audio.lock().unwrap();
+                    let processed_audio = processed_audio.lock().unwrap_or_else(|e| e.into_inner());
                     let mut processed_audio: Vec<_> = processed_audio
                         .chunks(this.length as usize)
                         .map(|channel| channel.to_vec())
@@ -190,13 +191,17 @@ impl OfflineAudioContextMethods<crate::DomTypeHolder> for OfflineAudioContext {
                         *this.context.SampleRate(),
                         Some(processed_audio.as_slice()),
                     );
-                    let promise = {
-                        (*this
-                            .pending_rendering_promise
-                            .safe_borrow_mut(cx.no_gc()))
-                            .take()
-                            .unwrap()
-                            .root(cx)
+                    #[cfg_attr(crown, allow(crown::unrooted_must_root))]
+                    let promise = match (*this
+                        .pending_rendering_promise
+                        .safe_borrow_mut(cx.no_gc()))
+                        .take()
+                    {
+                        Some(promise) => promise.root(cx),
+                        None => {
+                            warn!("Pending rendering promise already taken");
+                            return;
+                        },
                     };
                     promise.resolve_native(cx, &buffer);
                     let global = &this.global();
@@ -209,13 +214,20 @@ impl OfflineAudioContextMethods<crate::DomTypeHolder> for OfflineAudioContext {
                     event.upcast::<Event>().fire(cx, this.upcast());
                 }));
             })
-            .unwrap();
+        {
+            warn!("Failed to spawn offline audio thread: {e:?}");
+            promise.reject_error(
+                cx,
+                Error::Type(c"Could not start offline rendering".to_owned()),
+            );
+            return promise;
+        }
 
         if self
             .context
             .audio_context_impl()
             .lock()
-            .unwrap()
+            .unwrap_or_else(|e| e.into_inner())
             .resume()
             .is_none()
         {

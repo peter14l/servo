@@ -115,14 +115,23 @@ impl AnalyserNode {
             .to_sendable();
         let this = Trusted::new(&*object);
 
-        let callback = GenericCallback::new(move |block| {
+        let callback = match GenericCallback::new(move |block| {
             let this = this.clone();
             task_source.queue(task!(append_analysis_block: move || {
                 let this = this.root();
-                this.push_block(block.unwrap())
+                if let Ok(block) = block {
+                    this.push_block(block)
+                }
             }));
-        })
-        .unwrap();
+        }) {
+            Ok(callback) => callback,
+            Err(e) => {
+                log::warn!("Failed to create AnalyserNode callback: {e:?}");
+                return Err(Error::Operation(Some(
+                    "Failed to create AnalyserNode callback".to_owned(),
+                )));
+            },
+        };
         if callback_oncelock.set(callback).is_err() {
             log::error!("AnalyzerNode callback is already set. Not setting it again");
         }

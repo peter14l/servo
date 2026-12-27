@@ -132,7 +132,9 @@ pub(crate) fn handle_set_timeline_markers(
     reply: GenericSender<Option<TimelineMarker>>,
 ) {
     match documents.find_window(pipeline) {
-        None => reply.send(None).unwrap(),
+        None => {
+            let _ = reply.send(None);
+        },
         Some(window) => window.set_devtools_timeline_markers(marker_types, reply),
     }
 }
@@ -182,14 +184,14 @@ pub(crate) fn handle_get_event_listener_info(
     reply: GenericSender<Vec<EventListenerInfo>>,
 ) {
     let Some(node) = state.find_node_by_unique_id(pipeline, node_id) else {
-        reply.send(vec![]).unwrap();
+        let _ = reply.send(vec![]);
         return;
     };
 
     let event_listeners = node
         .upcast::<EventTarget>()
         .summarize_event_listeners_for_devtools();
-    reply.send(event_listeners).unwrap();
+    let _ = reply.send(event_listeners);
 }
 
 pub(crate) fn handle_get_root_node(
@@ -203,13 +205,12 @@ pub(crate) fn handle_get_root_node(
         .find_document(pipeline)
         .map(DomRoot::upcast::<Node>)
         .inspect(|node| {
-            state
-                .mut_pipeline_state_for(pipeline)
-                .unwrap()
-                .register_node(node)
+            if let Some(mut pipeline_state) = state.mut_pipeline_state_for(pipeline) {
+                pipeline_state.register_node(node);
+            }
         })
         .map(|document| document.upcast::<Node>().summarize(cx));
-    reply.send(info).unwrap();
+    let _ = reply.send(info);
 }
 
 pub(crate) fn handle_get_document_element(
@@ -223,13 +224,12 @@ pub(crate) fn handle_get_document_element(
         .find_document(pipeline)
         .and_then(|document| document.GetDocumentElement())
         .inspect(|element| {
-            state
-                .mut_pipeline_state_for(pipeline)
-                .unwrap()
-                .register_node(element.upcast())
+            if let Some(mut pipeline_state) = state.mut_pipeline_state_for(pipeline) {
+                pipeline_state.register_node(element.upcast());
+            }
         })
         .map(|element| element.upcast::<Node>().summarize(cx));
-    reply.send(info).unwrap();
+    let _ = reply.send(info);
 }
 
 pub(crate) fn handle_get_stylesheets(
@@ -254,7 +254,7 @@ pub(crate) fn handle_get_stylesheets(
             }
         }
     }
-    reply.send(stylesheets).unwrap();
+    let _ = reply.send(stylesheets);
 }
 
 pub(crate) fn handle_get_stylesheet_text(
@@ -290,7 +290,7 @@ pub(crate) fn handle_get_stylesheet_text(
         }
         Some(css_text)
     })();
-    reply.send(text).unwrap();
+    let _ = reply.send(text);
 }
 
 pub(crate) fn handle_get_children(
@@ -301,14 +301,17 @@ pub(crate) fn handle_get_children(
     reply: GenericSender<Option<Vec<NodeInfo>>>,
 ) {
     let Some(parent) = state.find_node_by_unique_id(pipeline, node_id) else {
-        reply.send(None).unwrap();
+        let _ = reply.send(None);
         return;
     };
     let is_whitespace = |node: &NodeInfo| {
         node.node_type == NodeConstants::TEXT_NODE &&
             node.node_value.as_ref().is_none_or(|v| v.trim().is_empty())
     };
-    let mut pipeline_state = state.mut_pipeline_state_for(pipeline).unwrap();
+    let Some(mut pipeline_state) = state.mut_pipeline_state_for(pipeline) else {
+        let _ = reply.send(None);
+        return;
+    };
 
     let inline: Vec<_> = parent
         .children()
@@ -347,7 +350,7 @@ pub(crate) fn handle_get_children(
     });
     children.extend(children_iter);
 
-    reply.send(Some(children)).unwrap();
+    let _ = reply.send(Some(children));
 }
 
 pub(crate) fn handle_get_attribute_style(
@@ -358,13 +361,16 @@ pub(crate) fn handle_get_attribute_style(
     reply: GenericSender<Option<Vec<NodeStyle>>>,
 ) {
     let node = match state.find_node_by_unique_id(pipeline, node_id) {
-        None => return reply.send(None).unwrap(),
+        None => {
+            let _ = reply.send(None);
+            return;
+        },
         Some(found_node) => found_node,
     };
 
     let Some(elem) = node.downcast::<HTMLElement>() else {
         // the style attribute only works on html elements
-        reply.send(None).unwrap();
+        let _ = reply.send(None);
         return;
     };
     let style = elem.Style(cx);
@@ -386,7 +392,7 @@ pub(crate) fn handle_get_attribute_style(
         })
         .collect();
 
-    reply.send(Some(msg)).unwrap();
+    let _ = reply.send(Some(msg));
 }
 
 fn build_rule_map(
@@ -504,7 +510,7 @@ pub(crate) fn handle_get_selectors(
         Some(rules)
     })();
 
-    reply.send(msg).unwrap();
+    let _ = reply.send(msg);
 }
 
 #[cfg_attr(crown, expect(crown::unrooted_must_root))]
@@ -545,7 +551,7 @@ pub(crate) fn handle_get_stylesheet_style(
         )
     })();
 
-    reply.send(msg).unwrap();
+    let _ = reply.send(msg);
 }
 
 pub(crate) fn handle_get_computed_style(
@@ -556,7 +562,10 @@ pub(crate) fn handle_get_computed_style(
     reply: GenericSender<Option<Vec<NodeStyle>>>,
 ) {
     let node = match state.find_node_by_unique_id(pipeline, node_id) {
-        None => return reply.send(None).unwrap(),
+        None => {
+            let _ = reply.send(None);
+            return;
+        },
         Some(found_node) => found_node,
     };
 
@@ -577,7 +586,7 @@ pub(crate) fn handle_get_computed_style(
         })
         .collect();
 
-    reply.send(Some(msg)).unwrap();
+    let _ = reply.send(Some(msg));
 }
 
 pub(crate) fn handle_get_layout(
@@ -588,7 +597,10 @@ pub(crate) fn handle_get_layout(
     reply: GenericSender<Option<(ComputedNodeLayout, AutoMargins)>>,
 ) {
     let node = match state.find_node_by_unique_id(pipeline, node_id) {
-        None => return reply.send(None).unwrap(),
+        None => {
+            let _ = reply.send(None);
+            return;
+        },
         Some(found_node) => found_node,
     };
 
@@ -624,7 +636,7 @@ pub(crate) fn handle_get_layout(
     };
 
     let auto_margins = element.determine_auto_margins();
-    reply.send(Some((computed_layout, auto_margins))).unwrap();
+    let _ = reply.send(Some((computed_layout, auto_margins)));
 }
 
 pub(crate) fn handle_get_xpath(
@@ -634,7 +646,9 @@ pub(crate) fn handle_get_xpath(
     reply: GenericSender<String>,
 ) {
     let Some(node) = state.find_node_by_unique_id(pipeline, node_id) else {
-        return reply.send(Default::default()).unwrap();
+        return {
+            let _ = reply.send(Default::default());
+        };
     };
 
     let selector = node
@@ -683,7 +697,7 @@ pub(crate) fn handle_get_xpath(
         .collect::<Vec<_>>()
         .join("");
 
-    reply.send(selector).unwrap();
+    let _ = reply.send(selector);
 }
 
 pub(crate) fn handle_get_inner_or_outer_html(
@@ -723,7 +737,7 @@ pub(crate) fn handle_get_inner_or_outer_html(
         Some(String::new())
     });
 
-    reply.send(selector).unwrap();
+    let _ = reply.send(selector);
 }
 
 pub(crate) fn handle_modify_attribute(

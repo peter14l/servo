@@ -357,10 +357,10 @@ impl SourceSet {
                 continue;
             }
             let imgsource = &self.image_sources[outer_index];
-            let pixel_density = imgsource.descriptor.density.unwrap();
+            let pixel_density = imgsource.descriptor.density.unwrap_or(1.0);
             for inner_index in (outer_index + 1)..len {
                 let imgsource2 = &self.image_sources[inner_index];
-                if pixel_density == imgsource2.descriptor.density.unwrap() {
+                if pixel_density == imgsource2.descriptor.density.unwrap_or(1.0) {
                     repeat_indices.insert(inner_index);
                 }
             }
@@ -372,7 +372,7 @@ impl SourceSet {
             if repeat_indices.contains(&index) {
                 continue;
             }
-            let den = image_source.descriptor.density.unwrap();
+            let den = image_source.descriptor.density.unwrap_or(1.0);
             if max.0 < den {
                 max = (den, img_sources.len());
             }
@@ -388,7 +388,7 @@ impl SourceSet {
             .hidpi_scale_factor
             .get() as f64;
         for (index, image_source) in img_sources.iter().enumerate() {
-            let current_den = image_source.descriptor.density.unwrap();
+            let current_den = image_source.descriptor.density.unwrap_or(1.0);
             if current_den < best_candidate.0 && current_den >= device_pixel_ratio {
                 best_candidate = (current_den, index);
             }
@@ -398,7 +398,7 @@ impl SourceSet {
         // Step 3. Return selectedSource and its associated pixel density.
         Some((
             USVString(selected_source.url.clone()),
-            selected_source.descriptor.density.unwrap(),
+            selected_source.descriptor.density.unwrap_or(1.0),
         ))
     }
 }

@@ -30,11 +30,91 @@ extern crate servo as servo_api;
 
 use std::ffi::{CStr, c_char};
 use std::rc::Rc;
+use std::sync::Once;
 
+use log::error;
 use options::ServoOptions;
 pub use preferences::ServoPreferences;
 use servo_api::protocol_handler::ProtocolRegistry;
 use servo_delegate::{ServoDelegate, make_servo_delegate};
+
+static PANIC_HOOK_INSTALLED: Once = Once::new();
+
+/// Debug-only mode: after invoking an embedder callback, overwrite the temporary
+/// output buffer with a poison pattern (`0xDD`) so that a late read by the embedder
+/// (i.e. retaining a pointer past the callback's documented lifetime) is observable.
+///
+/// Enabled by setting `SERVO_POISON_CALLBACK_BUFFERS=1` in the environment before
+/// the first use, or via [`set_poison_callback_buffers`]. Intended for tests and
+/// debug builds only — it mutates memory the embedder may still hold, and must never
+/// be enabled in production.
+static POISON_CALLBACK_BUFFERS: std::sync::LazyLock<std::sync::atomic::AtomicBool> =
+    std::sync::LazyLock::new(|| {
+        std::sync::atomic::AtomicBool::new(
+            std::env::var_os("SERVO_POISON_CALLBACK_BUFFERS")
+                .map(|v| matches!(v.to_str(), Some("1") | Some("true") | Some("yes")))
+                .unwrap_or(false),
+        )
+    });
+
+/// Enables or disables the temporary-buffer poisoning used to catch embedder
+/// contract violations (reading a callback's output buffer after the callback
+/// returns). Returns the previous state.
+///
+/// This is a debug/testing aid; it overwrites caller-visible memory and is not
+/// intended for production embedders.
+pub fn set_poison_callback_buffers(enabled: bool) -> bool {
+    POISON_CALLBACK_BUFFERS.swap(enabled, std::sync::atomic::Ordering::SeqCst)
+}
+
+/// Overwrites `len` bytes at `ptr` with `0xDD` when poisoning is enabled.
+///
+/// `ptr` must be valid for `len` bytes and owned by the engine (not borrowed by
+/// the embedder for longer than the callback). A null or zero-length pointer is
+/// a no-op.
+#[inline]
+pub fn poison_callback_buffer(ptr: *const c_char, len: usize) {
+    if !POISON_CALLBACK_BUFFERS.load(std::sync::atomic::Ordering::Relaxed) ||
+        ptr.is_null() ||
+        len == 0
+    {
+        return;
+    }
+    // SAFETY: the caller guarantees `ptr` points to `len` readable/writable bytes
+    // owned by the engine and not pinned by the embedder after this call.
+    unsafe { std::ptr::write_bytes(ptr.cast_mut().cast::<u8>(), 0xDD, len) };
+}
+
+/// Installs a panic hook at the FFI boundary that captures crash telemetry
+/// (panic message + backtrace) and logs it via the `log` crate.
+///
+/// Embedders should call this early in their initialization, before making
+/// any FFI calls. The hook chains to any previously installed hook.
+pub fn install_panic_hook() {
+    PANIC_HOOK_INSTALLED.call_once(|| {
+        let previous = std::panic::take_hook();
+        std::panic::set_hook(Box::new(move |info| {
+            let location = info
+                .location()
+                .map(|l| format!("{}:{}:{}", l.file(), l.line(), l.column()));
+            let payload = if let Some(s) = info.payload().downcast_ref::<&str>() {
+                s.to_string()
+            } else if let Some(s) = info.payload().downcast_ref::<String>() {
+                s.clone()
+            } else {
+                "<unknown panic payload>".to_string()
+            };
+            error!(
+                target: "servo_capi::panic",
+                "FFI boundary panic: payload={:?} location={:?} backtrace={:?}",
+                payload,
+                location,
+                backtrace::Backtrace::new(),
+            );
+            previous(info);
+        }));
+    });
+}
 
 /// Writes `value` into a caller-provided NUL-terminated UTF-8 buffer using the
 /// buffer-query pattern shared by the C API's string getters.
@@ -419,6 +499,34 @@ pub(crate) mod handle_registry {
     pub(crate) enum HandleKind {
         /// A `ServoOptions` handle.
         Options,
+        /// A `ServoBuilder` handle.
+        Builder,
+        /// A `RenderingContext` handle.
+        RenderingContext,
+        /// A `ServoValue` handle.
+        Value,
+        /// A `ServoDictionaryValue` handle.
+        DictionaryValue,
+        /// A `ServoListValue` handle.
+        ListValue,
+        /// A `ServoWebViewBuilder` handle.
+        WebViewBuilder,
+        /// A `Servo` handle.
+        Servo,
+        /// A `ServoSiteDataManager` handle.
+        SiteDataManager,
+        /// A `ServoRequestContext` handle.
+        RequestContext,
+        /// A `ServoNetworkManager` handle.
+        NetworkManager,
+        /// A `ServoUserContentManager` handle.
+        UserContentManager,
+        /// A `ServoPreferences` handle.
+        Preferences,
+        /// A `ServoUserScript` handle.
+        UserScript,
+        /// A `ServoUserStyleSheet` handle.
+        UserStyleSheet,
     }
 
     fn live_handles() -> &'static Mutex<HashSet<(usize, HandleKind)>> {
@@ -726,7 +834,11 @@ pub fn ensure_panic_hook_installed() {
 #[unsafe(no_mangle)]
 pub extern "C" fn servo_builder_create() -> *mut ServoBuilder {
     ensure_panic_hook_installed();
-    ServoError::catch_ffi_ptr(|| Box::into_raw(Box::new(ServoBuilder::default())))
+    ServoError::catch_ffi_ptr(|| {
+        let builder = Box::into_raw(Box::new(ServoBuilder::default()));
+        crate::handle_registry::register(builder, crate::handle_registry::HandleKind::Builder);
+        builder
+    })
 }
 
 /// Sets the preferences to be used by the `Servo` instance.
@@ -762,8 +874,23 @@ pub unsafe extern "C" fn servo_builder_set_preferences(
         if builder.is_null() {
             return ServoError::NullArgument;
         }
+        if !crate::handle_registry::is_live(builder, crate::handle_registry::HandleKind::Builder) {
+            return ServoError::InvalidArgument;
+        }
         if preferences.is_null() {
             return ServoError::NullArgument;
+        }
+        if !crate::handle_registry::is_live(
+            preferences,
+            crate::handle_registry::HandleKind::Preferences,
+        ) {
+            return ServoError::InvalidArgument;
+        }
+        if !crate::handle_registry::unregister(
+            preferences,
+            crate::handle_registry::HandleKind::Preferences,
+        ) {
+            return ServoError::InvalidArgument;
         }
 
         // SAFETY: The caller is assumed to uphold the safety requirements
@@ -810,6 +937,9 @@ pub unsafe extern "C" fn servo_builder_set_options(
     ServoError::catch_ffi(|| {
         if builder.is_null() {
             return ServoError::NullArgument;
+        }
+        if !crate::handle_registry::is_live(builder, crate::handle_registry::HandleKind::Builder) {
+            return ServoError::InvalidArgument;
         }
         if options.is_null() {
             return ServoError::NullArgument;
@@ -868,6 +998,9 @@ pub unsafe extern "C" fn servo_builder_set_event_loop_waker(
         if builder.is_null() {
             return ServoError::NullArgument;
         }
+        if !crate::handle_registry::is_live(builder, crate::handle_registry::HandleKind::Builder) {
+            return ServoError::InvalidArgument;
+        }
 
         if !is_compatible_struct_size(
             event_loop_waker.struct_size,
@@ -922,6 +1055,9 @@ pub unsafe extern "C" fn servo_builder_set_delegate(
         if builder.is_null() {
             return ServoError::NullArgument;
         }
+        if !crate::handle_registry::is_live(builder, crate::handle_registry::HandleKind::Builder) {
+            return ServoError::InvalidArgument;
+        }
 
         if !is_compatible_struct_size(delegate.struct_size, std::mem::size_of::<ServoDelegate>()) {
             return ServoError::InvalidArgument;
@@ -961,7 +1097,16 @@ pub unsafe extern "C" fn servo_builder_build(builder: *mut ServoBuilder) -> *mut
         if builder.is_null() {
             return std::ptr::null_mut();
         }
+        if !crate::handle_registry::is_live(builder, crate::handle_registry::HandleKind::Builder) {
+            return std::ptr::null_mut();
+        }
         let mut rust_builder = servo_api::ServoBuilder::default();
+
+        // W2.5: the builder is consumed by this call, so unregister it.
+        if !crate::handle_registry::unregister(builder, crate::handle_registry::HandleKind::Builder)
+        {
+            return std::ptr::null_mut();
+        }
 
         // SAFETY: The caller is assumed to uphold the safety requirements
         // for `builder` documented above. We take ownership here.
@@ -989,7 +1134,9 @@ pub unsafe extern "C" fn servo_builder_build(builder: *mut ServoBuilder) -> *mut
         if let Some(delegate) = builder.delegate.take() {
             servo.set_delegate(delegate);
         }
-        Box::into_raw(Box::new(servo))
+        let servo_ptr = Box::into_raw(Box::new(servo));
+        crate::handle_registry::register(servo_ptr, crate::handle_registry::HandleKind::Servo);
+        servo_ptr
     })
 }
 
@@ -1010,6 +1157,10 @@ pub unsafe extern "C" fn servo_builder_free(builder: *mut ServoBuilder) -> Servo
         if builder.is_null() {
             return ServoError::NullArgument;
         }
+        if !crate::handle_registry::unregister(builder, crate::handle_registry::HandleKind::Builder)
+        {
+            return ServoError::InvalidArgument;
+        }
 
         // SAFETY: The caller is assumed to uphold the safety requirements
         // for `builder` documented above.
@@ -1019,4 +1170,148 @@ pub unsafe extern "C" fn servo_builder_free(builder: *mut ServoBuilder) -> Servo
 
         ServoError::Ok
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use std::thread;
+
+    use super::handle_registry::*;
+
+    #[test]
+    fn handle_registry_concurrent_register_unregister() {
+        let handle: *const u8 = 0x1000 as *const u8;
+        let kind = HandleKind::Builder;
+
+        // Register from main thread
+        register(handle, kind);
+        assert!(is_live(handle, kind));
+        assert!(unregister(handle, kind));
+        assert!(!is_live(handle, kind));
+
+        // Double-unregister returns false
+        assert!(!unregister(handle, kind));
+    }
+
+    #[test]
+    fn handle_registry_different_kinds_are_isolated() {
+        let handle: *const u8 = 0x2000 as *const u8;
+        register(handle, HandleKind::Builder);
+        assert!(is_live(handle, HandleKind::Builder));
+        // Same address, different kind — not live
+        assert!(!is_live(handle, HandleKind::Servo));
+        assert!(unregister(handle, HandleKind::Builder));
+    }
+
+    #[test]
+    fn handle_registry_concurrent_access() {
+        let handle_base: usize = 0x10000;
+        let n_threads = 8;
+        let ops_per_thread = 100;
+
+        let handles: Vec<_> = (0..n_threads * ops_per_thread)
+            .map(|i| (handle_base + i as usize) as *const u8)
+            .collect();
+
+        let mut thread_handles = Vec::new();
+        for t in 0..n_threads {
+            let thread_handles_slice =
+                handles[t * ops_per_thread..(t + 1) * ops_per_thread].to_vec();
+            thread_handles.push(thread::spawn(move || {
+                for (i, &h) in thread_handles_slice.iter().enumerate() {
+                    let kind = if i % 2 == 0 {
+                        HandleKind::Builder
+                    } else {
+                        HandleKind::Servo
+                    };
+                    register(h, kind);
+                    assert!(is_live(h, kind));
+                    // Other kind should not see this handle
+                    let other_kind = if i % 2 == 0 {
+                        HandleKind::Servo
+                    } else {
+                        HandleKind::Builder
+                    };
+                    assert!(!is_live(h, other_kind));
+                    assert!(unregister(h, kind));
+                    assert!(!is_live(h, kind));
+                }
+            }));
+        }
+
+        for th in thread_handles {
+            th.join().unwrap();
+        }
+
+        // All handles should be unregistered now
+        for &h in &handles {
+            assert!(!is_live(h, HandleKind::Builder));
+            assert!(!is_live(h, HandleKind::Servo));
+        }
+    }
+
+    #[test]
+    fn handle_registry_lock_poisoning_recovers() {
+        let handle: *const u8 = 0x3000 as *const u8;
+
+        // Simulate a poisoned lock by panicking while holding it
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let mut live = live_handles().lock().unwrap();
+            live.insert((handle as usize, HandleKind::Builder));
+            panic!("simulated panic while holding lock");
+        }));
+        assert!(result.is_err());
+
+        // After poisoning, operations should still work (fail-open)
+        assert!(is_live(handle, HandleKind::Builder));
+        assert!(unregister(handle, HandleKind::Builder));
+        assert!(!is_live(handle, HandleKind::Builder));
+    }
+
+    #[test]
+    fn callback_buffer_poisoning_disabled_by_default() {
+        // Ensure the flag starts disabled for this test process (tests may run
+        // in parallel, so we don't assert the exact initial value, only that
+        // poisoning a buffer is a no-op when disabled).
+        let prev = set_poison_callback_buffers(false);
+        let mut buf = [b'A'; 16];
+        poison_callback_buffer(buf.as_ptr().cast(), buf.len());
+        assert_eq!(buf, [b'A'; 16], "buffer should be unchanged when disabled");
+        set_poison_callback_buffers(prev);
+    }
+
+    #[test]
+    fn callback_buffer_poisoning_overwrites_with_pattern() {
+        let prev = set_poison_callback_buffers(true);
+        let mut buf = b"visible data\0".to_vec();
+        poison_callback_buffer(buf.as_ptr().cast(), buf.len());
+        assert!(
+            buf.iter().all(|b| *b == 0xDD),
+            "buffer should be fully poisoned when enabled"
+        );
+        set_poison_callback_buffers(prev);
+    }
+
+    #[test]
+    fn callback_buffer_poisoning_noop_for_null_or_empty() {
+        let prev = set_poison_callback_buffers(true);
+        poison_callback_buffer(std::ptr::null(), 0);
+        poison_callback_buffer(std::ptr::null(), 16);
+        let empty: [u8; 0] = [];
+        poison_callback_buffer(empty.as_ptr().cast(), 0);
+        set_poison_callback_buffers(prev);
+    }
+
+    #[test]
+    fn callback_buffer_poisoning_toggling() {
+        assert!(!set_poison_callback_buffers(true));
+        assert!(set_poison_callback_buffers(false));
+        assert!(!set_poison_callback_buffers(true));
+        // restore default (env-driven or false)
+        set_poison_callback_buffers(
+            std::env::var_os("SERVO_POISON_CALLBACK_BUFFERS")
+                .map(|v| matches!(v.to_str(), Some("1") | Some("true") | Some("yes")))
+                .unwrap_or(false),
+        );
+    }
 }

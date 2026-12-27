@@ -161,11 +161,17 @@ impl BaseAudioContext {
     }
 
     pub(crate) fn destination_node(&self) -> NodeId {
-        self.audio_context_impl.lock().unwrap().dest_node()
+        self.audio_context_impl
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .dest_node()
     }
 
     pub(crate) fn listener(&self) -> NodeId {
-        self.audio_context_impl.lock().unwrap().listener()
+        self.audio_context_impl
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .listener()
     }
 
     // https://webaudio.github.io/web-audio-api/#allowed-to-start
@@ -231,7 +237,10 @@ impl BaseAudioContext {
 
     /// Control thread processing state
     pub(crate) fn control_thread_state(&self) -> ProcessingState {
-        self.audio_context_impl.lock().unwrap().state()
+        self.audio_context_impl
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .state()
     }
 
     /// Set audio context state
@@ -243,7 +252,12 @@ impl BaseAudioContext {
         let this = Trusted::new(self);
         // Set the rendering thread state to 'running' and start
         // rendering the audio graph.
-        match self.audio_context_impl.lock().unwrap().resume() {
+        match self
+            .audio_context_impl
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .resume()
+        {
             Some(()) => {
                 self.take_pending_resume_promises(Ok(()));
                 self.global().task_manager().dom_manipulation_task_source().queue(
@@ -288,7 +302,11 @@ impl BaseAudioContextMethods<crate::DomTypeHolder> for BaseAudioContext {
 
     /// <https://webaudio.github.io/web-audio-api/#dom-baseaudiocontext-currenttime>
     fn CurrentTime(&self) -> Finite<f64> {
-        let current_time = self.audio_context_impl.lock().unwrap().current_time();
+        let current_time = self
+            .audio_context_impl
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .current_time();
         Finite::wrap(current_time)
     }
 
@@ -303,7 +321,13 @@ impl BaseAudioContextMethods<crate::DomTypeHolder> for BaseAudioContext {
         let promise = Promise::new_in_realm(cx);
 
         // Step 2.
-        if self.audio_context_impl.lock().unwrap().state() == ProcessingState::Closed {
+        if self
+            .audio_context_impl
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .state() ==
+            ProcessingState::Closed
+        {
             promise.reject_error(cx, Error::InvalidState(None));
             return promise;
         }
@@ -582,12 +606,12 @@ impl BaseAudioContextMethods<crate::DomTypeHolder> for BaseAudioContext {
                 .ready(move |channel_count| {
                     decoded_audio
                         .lock()
-                        .unwrap()
+                        .unwrap_or_else(|e| e.into_inner())
                         .resize(channel_count as usize, Vec::new());
                 })
                 .progress(move |buffer, channel_pos_mask| {
-                    let mut decoded_audio = decoded_audio_.lock().unwrap();
-                    let mut channels = channels.lock().unwrap();
+                    let mut decoded_audio = decoded_audio_.lock().unwrap_or_else(|e| e.into_inner());
+                    let mut channels = channels.lock().unwrap_or_else(|e| e.into_inner());
                     let channel = match channels.entry(channel_pos_mask) {
                         Entry::Occupied(entry) => *entry.get(),
                         Entry::Vacant(entry) => {
@@ -600,7 +624,7 @@ impl BaseAudioContextMethods<crate::DomTypeHolder> for BaseAudioContext {
                 .eos(move || {
                     task_source.queue(task!(audio_decode_eos: move |cx| {
                         let this = this.root();
-                        let decoded_audio = decoded_audio__.lock().unwrap();
+                        let decoded_audio = decoded_audio__.lock().unwrap_or_else(|e| e.into_inner());
                         let length = if !decoded_audio.is_empty() {
                             decoded_audio[0].len()
                         } else {
@@ -653,7 +677,7 @@ impl BaseAudioContextMethods<crate::DomTypeHolder> for BaseAudioContext {
                 .build();
             self.audio_context_impl
                 .lock()
-                .unwrap()
+                .unwrap_or_else(|e| e.into_inner())
                 .decode_audio_data(audio_data, callbacks);
         } else {
             // Step 4.

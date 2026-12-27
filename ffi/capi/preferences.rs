@@ -31,7 +31,11 @@ const INVALID_PREFERENCE_NAME_MSG: &str = "Preference name must be a valid UTF8 
 /// Returns a newly allocated `ServoPreferences` handle. Returns `NULL` on allocation failure.
 #[unsafe(no_mangle)]
 pub extern "C" fn servo_preferences_create() -> *mut ServoPreferences {
-    ServoError::catch_ffi_ptr(|| Box::into_raw(Box::new(servo::Preferences::default())))
+    ServoError::catch_ffi_ptr(|| {
+        let prefs = Box::into_raw(Box::new(servo::Preferences::default()));
+        crate::handle_registry::register(prefs, crate::handle_registry::HandleKind::Preferences);
+        prefs
+    })
 }
 
 /// Destroys `preferences` and frees its memory.
@@ -54,6 +58,12 @@ pub unsafe extern "C" fn servo_preferences_free(preferences: *mut ServoPreferenc
     ServoError::catch_ffi(|| {
         if preferences.is_null() {
             return ServoError::NullArgument;
+        }
+        if !crate::handle_registry::unregister(
+            preferences,
+            crate::handle_registry::HandleKind::Preferences,
+        ) {
+            return ServoError::InvalidArgument;
         }
 
         // SAFETY: The caller is assumed to uphold the safety requirements
@@ -98,6 +108,12 @@ pub unsafe extern "C" fn servo_preferences_set_bool(
     ServoError::catch_ffi(|| {
         if preferences.is_null() {
             return ServoError::NullArgument;
+        }
+        if !crate::handle_registry::is_live(
+            preferences,
+            crate::handle_registry::HandleKind::Preferences,
+        ) {
+            return ServoError::InvalidArgument;
         }
         if name.is_null() {
             return ServoError::NullArgument;
@@ -150,6 +166,12 @@ pub unsafe extern "C" fn servo_preferences_get_bool(
     name: *const c_char,
 ) -> bool {
     if preferences.is_null() {
+        return false;
+    }
+    if !crate::handle_registry::is_live(
+        preferences,
+        crate::handle_registry::HandleKind::Preferences,
+    ) {
         return false;
     }
     if name.is_null() {
@@ -212,6 +234,12 @@ pub unsafe extern "C" fn servo_preferences_set_string(
     ServoError::catch_ffi(|| {
         if preferences.is_null() {
             return ServoError::NullArgument;
+        }
+        if !crate::handle_registry::is_live(
+            preferences,
+            crate::handle_registry::HandleKind::Preferences,
+        ) {
+            return ServoError::InvalidArgument;
         }
         if name.is_null() {
             return ServoError::NullArgument;
@@ -277,6 +305,12 @@ pub unsafe extern "C" fn servo_preferences_get_string(
     name: *const c_char,
 ) -> *mut c_char {
     if preferences.is_null() {
+        return std::ptr::null_mut();
+    }
+    if !crate::handle_registry::is_live(
+        preferences,
+        crate::handle_registry::HandleKind::Preferences,
+    ) {
         return std::ptr::null_mut();
     }
     if name.is_null() {
@@ -368,6 +402,12 @@ pub unsafe extern "C" fn servo_preferences_set_i64(
         if preferences.is_null() {
             return ServoError::NullArgument;
         }
+        if !crate::handle_registry::is_live(
+            preferences,
+            crate::handle_registry::HandleKind::Preferences,
+        ) {
+            return ServoError::InvalidArgument;
+        }
         if name.is_null() {
             return ServoError::NullArgument;
         }
@@ -418,6 +458,12 @@ pub unsafe extern "C" fn servo_preferences_get_i64(
     name: *const c_char,
 ) -> i64 {
     if preferences.is_null() {
+        return 0;
+    }
+    if !crate::handle_registry::is_live(
+        preferences,
+        crate::handle_registry::HandleKind::Preferences,
+    ) {
         return 0;
     }
     if name.is_null() {
@@ -478,6 +524,12 @@ pub unsafe extern "C" fn servo_preferences_set_u64(
         if preferences.is_null() {
             return ServoError::NullArgument;
         }
+        if !crate::handle_registry::is_live(
+            preferences,
+            crate::handle_registry::HandleKind::Preferences,
+        ) {
+            return ServoError::InvalidArgument;
+        }
         if name.is_null() {
             return ServoError::NullArgument;
         }
@@ -530,6 +582,12 @@ pub unsafe extern "C" fn servo_preferences_get_u64(
     if preferences.is_null() {
         return 0;
     }
+    if !crate::handle_registry::is_live(
+        preferences,
+        crate::handle_registry::HandleKind::Preferences,
+    ) {
+        return 0;
+    }
     if name.is_null() {
         return 0;
     }
@@ -579,6 +637,12 @@ pub unsafe extern "C" fn servo_preferences_set_devtools_server(
         if preferences.is_null() {
             return ServoError::NullArgument;
         }
+        if !crate::handle_registry::is_live(
+            preferences,
+            crate::handle_registry::HandleKind::Preferences,
+        ) {
+            return ServoError::InvalidArgument;
+        }
 
         let prefs = unsafe { &mut *preferences };
         prefs.devtools_server_enabled = enabled;
@@ -597,6 +661,12 @@ pub unsafe extern "C" fn servo_preferences_get_devtools_server_enabled(
     if preferences.is_null() {
         return false;
     }
+    if !crate::handle_registry::is_live(
+        preferences,
+        crate::handle_registry::HandleKind::Preferences,
+    ) {
+        return false;
+    }
     unsafe { (*preferences).devtools_server_enabled }
 }
 
@@ -606,6 +676,12 @@ pub unsafe extern "C" fn servo_preferences_get_devtools_server_port(
     preferences: *const ServoPreferences,
 ) -> u16 {
     if preferences.is_null() {
+        return 0;
+    }
+    if !crate::handle_registry::is_live(
+        preferences,
+        crate::handle_registry::HandleKind::Preferences,
+    ) {
         return 0;
     }
     let prefs = unsafe { &*preferences };

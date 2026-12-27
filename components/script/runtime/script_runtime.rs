@@ -962,14 +962,18 @@ unsafe extern "C" fn gc_slice_callback(
             println!("GC slice began");
         }),
         GCProgress::GC_SLICE_END => GC_SLICE_START.with(|start| {
-            let duration = start.get().unwrap().elapsed();
-            start.set(None);
-            println!("GC slice ended: duration={:?}", duration);
+            if let Some(start_time) = start.get() {
+                let duration = start_time.elapsed();
+                start.set(None);
+                println!("GC slice ended: duration={:?}", duration);
+            }
         }),
         GCProgress::GC_CYCLE_END => GC_CYCLE_START.with(|start| {
-            let duration = start.get().unwrap().elapsed();
-            start.set(None);
-            println!("GC cycle ended: duration={:?}", duration);
+            if let Some(start_time) = start.get() {
+                let duration = start_time.elapsed();
+                start.set(None);
+                println!("GC cycle ended: duration={:?}", duration);
+            }
         }),
     };
     if !desc.is_null() {
@@ -1239,8 +1243,8 @@ impl StreamConsumer {
         maybe_source_map_url: Option<String>,
     ) {
         unsafe {
-            let maybe_url = maybe_url.map(|url| CString::new(url).unwrap());
-            let maybe_source_map_url = maybe_source_map_url.map(|url| CString::new(url).unwrap());
+            let maybe_url = maybe_url.and_then(|url| CString::new(url).ok());
+            let maybe_source_map_url = maybe_source_map_url.and_then(|url| CString::new(url).ok());
 
             let maybe_url_param = match maybe_url.as_ref() {
                 Some(url) => url.as_ptr(),

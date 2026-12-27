@@ -175,7 +175,16 @@ int test_options_setters(void)
     servo_options_set_background_hang_monitor(options, false);
     servo_options_set_sandbox(options, true);
     servo_options_set_temporary_storage(options, false);
-    servo_options_set_ignore_certificate_errors(options, true);
+    /* Batch-2 hardening: enabling cert bypass requires explicit env opt-in.
+     * In normal test runs the env var is not set, so this must be refused. */
+    if (servo_options_set_ignore_certificate_errors(options, true) != SERVO_ERROR_INVALID_ARGUMENT) {
+        servo_options_free(options);
+        return 1;
+    }
+    if (servo_options_set_ignore_certificate_errors(options, false) != SERVO_ERROR_OK) {
+        servo_options_free(options);
+        return 1;
+    }
     servo_options_set_unminify_js(options, false);
     servo_options_set_unminify_css(options, true);
     if (servo_options_set_origin_isolation(NULL, true) != SERVO_ERROR_NULL_ARGUMENT) {
@@ -2140,6 +2149,183 @@ int test_options_handle_validation(void)
     return 0;
 }
 
+/* A boolean option setter: takes a live `ServoOptions` handle and a bool. */
+typedef ServoError (*bool_option_setter)(ServoOptions*, bool);
+
+/* Table-driven invalid-argument checks for the boolean `ServoOptions` setters.
+ * Every entry must reject a NULL handle (`NullArgument`) and a never-created /
+ * garbage handle (`InvalidArgument`) instead of dereferencing it, and must
+ * accept a live handle. `servo_options_set_sandbox` is excluded because its
+ * live-handle result depends on whether this build can create a sandbox. */
+static const struct invalid_bool_option_case {
+    const char* name;
+    bool_option_setter setter;
+} invalid_bool_option_cases[] = {
+    { "temporary_storage", servo_options_set_temporary_storage },
+    { "hard_fail", servo_options_set_hard_fail },
+    { "multiprocess", servo_options_set_multiprocess },
+    { "origin_isolation", servo_options_set_origin_isolation },
+    { "force_ipc", servo_options_set_force_ipc },
+    { "background_hang_monitor", servo_options_set_background_hang_monitor },
+    { "hang_monitor_kill_script", servo_options_set_hang_monitor_kill_script },
+    { "unminify_js", servo_options_set_unminify_js },
+    { "unminify_css", servo_options_set_unminify_css },
+};
+
+/* Table-driven invalid-argument sweep over the boolean option setters. */
+int test_capi_bool_options_invalid_arg_table(void)
+{
+    ServoOptions* options = servo_options_create();
+    if (options == NULL)
+        return 1;
+
+    ServoOptions* garbage = (ServoOptions*)(uintptr_t)0x1;
+
+    for (size_t i = 0; i < sizeof(invalid_bool_option_cases) /
+                        sizeof(invalid_bool_option_cases[0]);
+         i++) {
+        const struct invalid_bool_option_case* c = &invalid_bool_option_cases[i];
+        if (c->setter(NULL, true) != SERVO_ERROR_NULL_ARGUMENT) {
+            printf("  FAIL: %s(NULL) did not return NullArgument\n", c->name);
+            servo_options_free(options);
+            return 1;
+        }
+        if (c->setter(garbage, true) != SERVO_ERROR_INVALID_ARGUMENT) {
+            printf("  FAIL: %s(garbage) did not return InvalidArgument\n", c->name);
+            servo_options_free(options);
+            return 1;
+        }
+        if (c->setter(options, true) != SERVO_ERROR_OK) {
+            printf("  FAIL: %s(live) did not return Ok\n", c->name);
+            servo_options_free(options);
+            return 1;
+        }
+    }
+
+    servo_options_free(options);
+    return 0;
+}
+
+/* Covers handle-registry validation for `ServoPreferences`, `ServoUserScript`,
+ * and `ServoUserStyleSheet`: rejects garbage handles, rejects double-free, and
+ * unregisters `ServoPreferences` when consumed by `servo_builder_set_preferences`. */
+int test_capi_preferences_and_ucm_handle_guards(void)
+{
+    ServoPreferences* garbage_prefs = (ServoPreferences*)(uintptr_t)0x1;
+    if (servo_preferences_set_devtools_server(garbage_prefs, true, 7000)
+            != SERVO_ERROR_INVALID_ARGUMENT
+        || servo_preferences_free(garbage_prefs) != SERVO_ERROR_INVALID_ARGUMENT) {
+        return 1;
+    }
+
+    ServoPreferences* prefs = servo_preferences_create();
+    if (prefs == NULL)
+        return 1;
+    if (servo_preferences_set_devtools_server(prefs, true, 7000) != SERVO_ERROR_OK) {
+        servo_preferences_free(prefs);
+        return 1;
+    }
+    ServoBuilder* builder = servo_builder_create();
+    if (builder == NULL) {
+        servo_preferences_free(prefs);
+        return 1;
+    }
+    if (servo_builder_set_preferences(builder, prefs) != SERVO_ERROR_OK) {
+        servo_builder_free(builder);
+        servo_preferences_free(prefs);
+        return 1;
+    }
+    /* `prefs` was consumed by `servo_builder_set_preferences`; freeing it again
+     * must be rejected cleanly with InvalidArgument instead of double-freeing. */
+    if (servo_preferences_free(prefs) != SERVO_ERROR_INVALID_ARGUMENT) {
+        servo_builder_free(builder);
+        return 1;
+    }
+    servo_builder_free(builder);
+
+    ServoUserScript* garbage_script = (ServoUserScript*)(uintptr_t)0x1;
+    if (servo_user_script_free(garbage_script) != SERVO_ERROR_INVALID_ARGUMENT)
+        return 1;
+    ServoUserScript* script = servo_user_script_create("console.log(1);", NULL);
+    if (script == NULL)
+        return 1;
+    if (servo_user_script_free(script) != SERVO_ERROR_OK
+        || servo_user_script_free(script) != SERVO_ERROR_INVALID_ARGUMENT) {
+        return 1;
+    }
+
+    ServoUserStyleSheet* garbage_sheet = (ServoUserStyleSheet*)(uintptr_t)0x1;
+    if (servo_user_style_sheet_free(garbage_sheet) != SERVO_ERROR_INVALID_ARGUMENT)
+        return 1;
+    ServoUserStyleSheet* sheet = servo_user_style_sheet_create("body{}", "about:blank");
+    if (sheet == NULL)
+        return 1;
+    if (servo_user_style_sheet_free(sheet) != SERVO_ERROR_OK
+        || servo_user_style_sheet_free(sheet) != SERVO_ERROR_INVALID_ARGUMENT) {
+        return 1;
+    }
+
+    return 0;
+}
+
+int test_capi_rapid_handle_churn(void)
+{
+    for (int i = 0; i < 100; i++) {
+        ServoOptions* opts = servo_options_create();
+        ServoPreferences* prefs = servo_preferences_create();
+        ServoRequestContext* ctx = servo_request_context_create();
+        ServoDictionaryValue* dict = servo_dictionary_create();
+        ServoListValue* list = servo_list_create();
+        ServoValue* val = servo_value_create();
+        if (!opts || !prefs || !ctx || !dict || !list || !val) {
+            servo_options_free(opts);
+            servo_preferences_free(prefs);
+            servo_request_context_free(ctx);
+            servo_dictionary_free(dict);
+            servo_list_free(list);
+            servo_value_free(val);
+            return 1;
+        }
+        servo_value_set_int(val, i);
+        servo_dictionary_set_key(dict, "k", val);
+        servo_dictionary_free(dict);
+        servo_list_free(list);
+        servo_request_context_free(ctx);
+        servo_preferences_free(prefs);
+        servo_options_free(opts);
+    }
+    return 0;
+}
+
+/* Covers the sandbox secure-default (S3.1): requesting a sandbox on a
+ * platform/build that cannot create one must be refused with
+ * InvalidArgument instead of silently leaving content unprotected. */
+int test_options_sandbox_secure_default(void)
+{
+    ServoOptions* options = servo_options_create();
+    if (options == NULL)
+        return 1;
+
+    int expected = servo_capi_is_sandboxing_supported()
+        ? SERVO_ERROR_OK
+        : SERVO_ERROR_INVALID_ARGUMENT;
+    int actual = (int)servo_options_set_sandbox(options, true);
+    if (actual != expected) {
+        printf("  FAIL: set_sandbox(true) returned %d, expected %d\n",
+            actual, expected);
+        servo_options_free(options);
+        return 1;
+    }
+    /* Disabling is always allowed, even when sandboxing is unsupported. */
+    if (servo_options_set_sandbox(options, false) != SERVO_ERROR_OK) {
+        servo_options_free(options);
+        return 1;
+    }
+
+    servo_options_free(options);
+    return 0;
+}
+
 /* Test the `struct_size` guard on the by-pointer input structs (W2.5,
  * ABI_STABILITY.md section 3.3): `ServoProxyConfig` and `ServoCookieFilter`
  * are filled in by the embedder, so a caller built against an older header
@@ -3324,6 +3510,10 @@ int run_c_api_tests(void)
     RUN_TEST(test_webview_popup_delegate_callback);
     RUN_TEST(test_delegate_struct_size_validation);
     RUN_TEST(test_options_handle_validation);
+    RUN_TEST(test_capi_bool_options_invalid_arg_table);
+    RUN_TEST(test_capi_preferences_and_ucm_handle_guards);
+    RUN_TEST(test_capi_rapid_handle_churn);
+    RUN_TEST(test_options_sandbox_secure_default);
     RUN_TEST(test_proxy_config_struct_size_validation);
     RUN_TEST(test_cookie_filter_struct_size_validation);
     RUN_TEST(test_multiprocess_single_process_path);

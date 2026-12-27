@@ -152,12 +152,20 @@ pub unsafe extern "C" fn servo_get_site_data_manager(
         if servo.is_null() {
             return std::ptr::null_mut();
         }
+        if !crate::handle_registry::is_live(servo, crate::handle_registry::HandleKind::Servo) {
+            return std::ptr::null_mut();
+        }
 
         // SAFETY: The caller is assumed to uphold the safety requirements for
         // `servo` documented above.
         let servo = unsafe { &*servo }.clone();
 
-        Box::into_raw(Box::new(ServoSiteDataManager { servo }))
+        let manager = Box::into_raw(Box::new(ServoSiteDataManager { servo }));
+        crate::handle_registry::register(
+            manager,
+            crate::handle_registry::HandleKind::SiteDataManager,
+        );
+        manager
     })
 }
 
@@ -172,17 +180,27 @@ pub unsafe extern "C" fn servo_get_site_data_manager(
 /// The caller must ensure that `manager` was previously returned by
 /// `servo_get_site_data_manager` and has not yet been freed.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn servo_site_data_manager_free(manager: *mut ServoSiteDataManager) {
-    if manager.is_null() {
-        return;
-    }
+pub unsafe extern "C" fn servo_site_data_manager_free(
+    manager: *mut ServoSiteDataManager,
+) -> ServoError {
+    ServoError::catch_ffi(|| {
+        if manager.is_null() {
+            return ServoError::NullArgument;
+        }
+        if !crate::handle_registry::unregister(
+            manager,
+            crate::handle_registry::HandleKind::SiteDataManager,
+        ) {
+            return ServoError::InvalidArgument;
+        }
 
-    let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         // SAFETY: The caller is assumed to uphold the safety requirements.
         unsafe {
             let _ = Box::from_raw(manager);
         }
-    }));
+
+        ServoError::Ok
+    })
 }
 
 /// Gets cookies for a given URL.
@@ -223,6 +241,12 @@ pub unsafe extern "C" fn servo_site_data_cookies_for_url(
     buffer_len: usize,
 ) -> usize {
     if manager.is_null() || url.is_null() {
+        return 0;
+    }
+    if !crate::handle_registry::is_live(
+        manager,
+        crate::handle_registry::HandleKind::SiteDataManager,
+    ) {
         return 0;
     }
 
@@ -306,6 +330,12 @@ pub unsafe extern "C" fn servo_site_data_set_cookie(
     cookie: *const ServoCookie,
 ) -> c_int {
     if manager.is_null() || url.is_null() || cookie.is_null() {
+        return -1;
+    }
+    if !crate::handle_registry::is_live(
+        manager,
+        crate::handle_registry::HandleKind::SiteDataManager,
+    ) {
         return -1;
     }
 
@@ -413,6 +443,12 @@ pub unsafe extern "C" fn servo_site_data_clear_cookies(manager: *mut ServoSiteDa
     if manager.is_null() {
         return;
     }
+    if !crate::handle_registry::is_live(
+        manager,
+        crate::handle_registry::HandleKind::SiteDataManager,
+    ) {
+        return;
+    }
 
     let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         // SAFETY: The caller is assumed to uphold the safety requirements.
@@ -438,6 +474,12 @@ pub unsafe extern "C" fn servo_site_data_clear_cookies(manager: *mut ServoSiteDa
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn servo_site_data_clear_session_cookies(manager: *mut ServoSiteDataManager) {
     if manager.is_null() {
+        return;
+    }
+    if !crate::handle_registry::is_live(
+        manager,
+        crate::handle_registry::HandleKind::SiteDataManager,
+    ) {
         return;
     }
 
@@ -528,6 +570,12 @@ pub unsafe extern "C" fn servo_site_data_visit_sites(
         if manager.is_null() {
             return ServoError::NullArgument;
         }
+        if !crate::handle_registry::is_live(
+            manager,
+            crate::handle_registry::HandleKind::SiteDataManager,
+        ) {
+            return ServoError::InvalidArgument;
+        }
         let Some(visitor) = visitor else {
             return ServoError::NullArgument;
         };
@@ -609,6 +657,12 @@ pub unsafe extern "C" fn servo_site_data_clear_site_data(
     ServoError::catch_ffi(|| {
         if manager.is_null() {
             return ServoError::NullArgument;
+        }
+        if !crate::handle_registry::is_live(
+            manager,
+            crate::handle_registry::HandleKind::SiteDataManager,
+        ) {
+            return ServoError::InvalidArgument;
         }
         if count > 0 && sites.is_null() {
             return ServoError::NullArgument;

@@ -1556,6 +1556,14 @@ mod windows_sandbox {
     }
 
     #[repr(C)]
+    struct SecurityCapabilities {
+        app_container_sid: *mut c_void,
+        capabilities: *mut c_void,
+        capability_count: u32,
+        reserved: u32,
+    }
+
+    #[repr(C)]
     struct IoCounters {
         read_operation_count: u64,
         write_operation_count: u64,
@@ -1609,6 +1617,7 @@ mod windows_sandbox {
     const TOKEN_INTEGRITY_LEVEL: i32 = 25;
     const SE_GROUP_INTEGRITY: u32 = 0x00000020;
     const SECURITY_MANDATORY_LOW_RID: u32 = 0x00001000;
+    const PROC_THREAD_ATTRIBUTE_SECURITY_CAPABILITIES: usize = 0x00020009;
 
     unsafe extern "system" {
         fn SetProcessMitigationPolicy(
@@ -1662,6 +1671,149 @@ mod windows_sandbox {
         fn LoadLibraryA(lp_lib_file_name: *const u8) -> *mut c_void;
         fn GetProcAddress(h_module: *mut c_void, lp_proc_name: *const u8) -> *const c_void;
         fn FreeLibrary(h_lib_module: *mut c_void) -> i32;
+        fn InitializeProcThreadAttributeList(
+            lp_attribute_list: *mut c_void,
+            dw_attribute_count: u32,
+            dw_flags: u32,
+            lp_size: *mut usize,
+        ) -> i32;
+        fn UpdateProcThreadAttribute(
+            lp_attribute_list: *mut c_void,
+            dw_flags: u32,
+            attribute: usize,
+            lp_value: *const c_void,
+            cb_size: usize,
+            lp_previous_value: *mut c_void,
+            lp_return_size: *mut usize,
+        ) -> i32;
+        fn DeleteProcThreadAttributeList(lp_attribute_list: *mut c_void);
+    }
+
+    /// RAII container for a Win32 `PROC_THREAD_ATTRIBUTE_LIST` configured with
+    /// `SECURITY_CAPABILITIES` for AppContainer child-process launches.
+    #[allow(dead_code)]
+    pub struct AppContainerLaunchAttributes {
+        buffer: Vec<u8>,
+        capabilities: Box<SecurityCapabilities>,
+        sid: *mut c_void,
+    }
+
+    impl Drop for AppContainerLaunchAttributes {
+        fn drop(&mut self) {
+            unsafe {
+                if !self.buffer.is_empty() {
+                    DeleteProcThreadAttributeList(self.buffer.as_mut_ptr().cast::<c_void>());
+                }
+                if !self.sid.is_null() {
+                    FreeSid(self.sid);
+                }
+            }
+        }
+    }
+
+    #[allow(dead_code)]
+    impl AppContainerLaunchAttributes {
+        /// Builds a `PROC_THREAD_ATTRIBUTE_SECURITY_CAPABILITIES` attribute list
+        /// for the `org.servo.content` AppContainer profile, if available.
+        pub fn for_content_process() -> Option<Self> {
+            let sid = derive_or_create_appcontainer_sid();
+            if sid.is_null() {
+                return None;
+            }
+            let mut size: usize = 0;
+            unsafe {
+                InitializeProcThreadAttributeList(std::ptr::null_mut(), 1, 0, &mut size);
+                if size == 0 {
+                    FreeSid(sid);
+                    return None;
+                }
+                let mut buffer = vec![0u8; size];
+                if InitializeProcThreadAttributeList(
+                    buffer.as_mut_ptr().cast::<c_void>(),
+                    1,
+                    0,
+                    &mut size,
+                ) == 0
+                {
+                    FreeSid(sid);
+                    return None;
+                }
+                let capabilities = Box::new(SecurityCapabilities {
+                    app_container_sid: sid,
+                    capabilities: std::ptr::null_mut(),
+                    capability_count: 0,
+                    reserved: 0,
+                });
+                if UpdateProcThreadAttribute(
+                    buffer.as_mut_ptr().cast::<c_void>(),
+                    0,
+                    PROC_THREAD_ATTRIBUTE_SECURITY_CAPABILITIES,
+                    (&*capabilities as *const SecurityCapabilities).cast::<c_void>(),
+                    std::mem::size_of::<SecurityCapabilities>(),
+                    std::ptr::null_mut(),
+                    std::ptr::null_mut(),
+                ) == 0
+                {
+                    DeleteProcThreadAttributeList(buffer.as_mut_ptr().cast::<c_void>());
+                    FreeSid(sid);
+                    return None;
+                }
+                Some(Self {
+                    buffer,
+                    capabilities,
+                    sid,
+                })
+            }
+        }
+
+        pub fn as_ptr(&mut self) -> *mut c_void {
+            self.buffer.as_mut_ptr().cast::<c_void>()
+        }
+    }
+
+    fn derive_or_create_appcontainer_sid() -> *mut c_void {
+        let profile_name: Vec<u16> = "org.servo.content\0".encode_utf16().collect();
+        let display_name: Vec<u16> = "Servo Content Process\0".encode_utf16().collect();
+        unsafe {
+            let userenv = LoadLibraryA(c"userenv.dll".as_ptr().cast::<u8>());
+            if userenv.is_null() {
+                warn!("Windows sandbox: userenv.dll unavailable for AppContainer profile");
+                return std::ptr::null_mut();
+            }
+            let derive_ptr = GetProcAddress(
+                userenv,
+                c"DeriveAppContainerSidFromAppContainerName"
+                    .as_ptr()
+                    .cast::<u8>(),
+            );
+            let create_ptr = GetProcAddress(
+                userenv,
+                c"CreateAppContainerProfile".as_ptr().cast::<u8>(),
+            );
+            let mut result_sid: *mut c_void = std::ptr::null_mut();
+            if !derive_ptr.is_null() {
+                let derive_fn: DeriveAppContainerSidFn = std::mem::transmute(derive_ptr);
+                if derive_fn(profile_name.as_ptr(), &mut result_sid) != 0 && !create_ptr.is_null() {
+                    let create_fn: CreateAppContainerProfileFn = std::mem::transmute(create_ptr);
+                    let mut created_sid: *mut c_void = std::ptr::null_mut();
+                    let hr = create_fn(
+                        profile_name.as_ptr(),
+                        display_name.as_ptr(),
+                        display_name.as_ptr(),
+                        std::ptr::null(),
+                        0,
+                        &mut created_sid,
+                    );
+                    if hr == 0 {
+                        result_sid = created_sid;
+                    } else {
+                        warn!("Windows sandbox: CreateAppContainerProfile returned {hr:#x}");
+                    }
+                }
+            }
+            FreeLibrary(userenv);
+            result_sid
+        }
     }
 
     type DeriveAppContainerSidFn = unsafe extern "system" fn(*const u16, *mut *mut c_void) -> i32;
@@ -1675,48 +1827,11 @@ mod windows_sandbox {
     ) -> i32;
 
     fn ensure_appcontainer_profile() {
-        let profile_name: Vec<u16> = "org.servo.content\0".encode_utf16().collect();
-        let display_name: Vec<u16> = "Servo Content Process\0".encode_utf16().collect();
-        unsafe {
-            let userenv = LoadLibraryA(c"userenv.dll".as_ptr().cast::<u8>());
-            if userenv.is_null() {
-                warn!("Windows sandbox: userenv.dll unavailable for AppContainer profile");
-                return;
+        let sid = derive_or_create_appcontainer_sid();
+        if !sid.is_null() {
+            unsafe {
+                FreeSid(sid);
             }
-            let derive_ptr = GetProcAddress(
-                userenv,
-                c"DeriveAppContainerSidFromAppContainerName"
-                    .as_ptr()
-                    .cast::<u8>(),
-            );
-            let create_ptr = GetProcAddress(
-                userenv,
-                c"CreateAppContainerProfile".as_ptr().cast::<u8>(),
-            );
-            if !derive_ptr.is_null() {
-                let derive_fn: DeriveAppContainerSidFn = std::mem::transmute(derive_ptr);
-                let mut sid: *mut c_void = std::ptr::null_mut();
-                if derive_fn(profile_name.as_ptr(), &mut sid) == 0 && !sid.is_null() {
-                    FreeSid(sid);
-                } else if !create_ptr.is_null() {
-                    let create_fn: CreateAppContainerProfileFn = std::mem::transmute(create_ptr);
-                    let mut created_sid: *mut c_void = std::ptr::null_mut();
-                    let hr = create_fn(
-                        profile_name.as_ptr(),
-                        display_name.as_ptr(),
-                        display_name.as_ptr(),
-                        std::ptr::null(),
-                        0,
-                        &mut created_sid,
-                    );
-                    if hr == 0 && !created_sid.is_null() {
-                        FreeSid(created_sid);
-                    } else {
-                        warn!("Windows sandbox: CreateAppContainerProfile returned {hr:#x}");
-                    }
-                }
-            }
-            FreeLibrary(userenv);
         }
     }
 

@@ -2405,6 +2405,27 @@ int test_capi_error_enum_and_struct_sizes(void)
     return 0;
 }
 
+int test_capi_ucm_null_and_garbage_args(void)
+{
+    ServoUserContentManager* garbage_ucm = (ServoUserContentManager*)(uintptr_t)0x1;
+    ServoUserScript* garbage_script = (ServoUserScript*)(uintptr_t)0x1;
+
+    if (servo_user_content_manager_add_script(NULL, NULL) != SERVO_ERROR_NULL_ARGUMENT
+        || servo_user_content_manager_add_script(garbage_ucm, NULL) != SERVO_ERROR_NULL_ARGUMENT
+        || servo_user_content_manager_add_script(NULL, garbage_script) != SERVO_ERROR_NULL_ARGUMENT
+        || servo_user_content_manager_add_script(garbage_ucm, garbage_script)
+            != SERVO_ERROR_INVALID_ARGUMENT) {
+        return 1;
+    }
+
+    if (servo_user_content_manager_free(NULL) != SERVO_ERROR_NULL_ARGUMENT
+        || servo_user_content_manager_free(garbage_ucm) != SERVO_ERROR_INVALID_ARGUMENT) {
+        return 1;
+    }
+
+    return 0;
+}
+
 int test_capi_soak_handle_lifecycle(void)
 {
     for (int i = 0; i < 2000; i++) {
@@ -3656,6 +3677,7 @@ int run_c_api_tests(void)
     RUN_TEST(test_capi_rapid_handle_churn);
     RUN_TEST(test_capi_site_data_and_value_invalid_args);
     RUN_TEST(test_capi_error_enum_and_struct_sizes);
+    RUN_TEST(test_capi_ucm_null_and_garbage_args);
     RUN_TEST(test_capi_soak_handle_lifecycle);
     RUN_TEST(test_options_sandbox_secure_default);
     RUN_TEST(test_proxy_config_struct_size_validation);

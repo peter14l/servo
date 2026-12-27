@@ -792,9 +792,6 @@ pub unsafe extern "C" fn servo_webview_paint(webview: *mut WebView) -> ServoErro
         if webview.is_null() {
             return ServoError::NullArgument;
         }
-        if !crate::handle_registry::is_live(webview, crate::handle_registry::HandleKind::WebView) {
-            return ServoError::InvalidArgument;
-        }
 
         // SAFETY: The caller is assumed to uphold the safety requirements
         // for `webview` documented above.
@@ -822,9 +819,6 @@ pub unsafe extern "C" fn servo_webview_present(webview: *mut WebView) -> ServoEr
     ServoError::catch_ffi(|| {
         if webview.is_null() {
             return ServoError::NullArgument;
-        }
-        if !crate::handle_registry::is_live(webview, crate::handle_registry::HandleKind::WebView) {
-            return ServoError::InvalidArgument;
         }
 
         // SAFETY: The caller is assumed to uphold the safety requirements for `webview`.
@@ -870,9 +864,6 @@ pub unsafe extern "C" fn servo_webview_load(
         }
         if url.is_null() {
             return ServoError::NullArgument;
-        }
-        if !crate::handle_registry::is_live(webview, crate::handle_registry::HandleKind::WebView) {
-            return ServoError::InvalidArgument;
         }
 
         // SAFETY: The caller is assumed to uphold the safety requirements
@@ -959,9 +950,6 @@ pub unsafe extern "C" fn servo_webview_take_screenshot(
     ServoError::catch_ffi(|| {
         if webview.is_null() {
             return ServoError::NullArgument;
-        }
-        if !crate::handle_registry::is_live(webview, crate::handle_registry::HandleKind::WebView) {
-            return ServoError::InvalidArgument;
         }
 
         // SAFETY: The caller is assumed to uphold the safety requirements
@@ -1319,9 +1307,6 @@ pub unsafe extern "C" fn servo_webview_go_back(webview: *mut WebView, amount: us
         if webview.is_null() {
             return ServoError::NullArgument;
         }
-        if !crate::handle_registry::is_live(webview, crate::handle_registry::HandleKind::WebView) {
-            return ServoError::InvalidArgument;
-        }
 
         // SAFETY: The caller is assumed to uphold the safety requirements for
         // `webview` documented above.
@@ -1348,9 +1333,6 @@ pub unsafe extern "C" fn servo_webview_go_forward(
         if webview.is_null() {
             return ServoError::NullArgument;
         }
-        if !crate::handle_registry::is_live(webview, crate::handle_registry::HandleKind::WebView) {
-            return ServoError::InvalidArgument;
-        }
 
         // SAFETY: The caller is assumed to uphold the safety requirements for
         // `webview` documented above.
@@ -1371,9 +1353,6 @@ pub unsafe extern "C" fn servo_webview_reload(webview: *mut WebView) -> ServoErr
     ServoError::catch_ffi(|| {
         if webview.is_null() {
             return ServoError::NullArgument;
-        }
-        if !crate::handle_registry::is_live(webview, crate::handle_registry::HandleKind::WebView) {
-            return ServoError::InvalidArgument;
         }
 
         // SAFETY: The caller is assumed to uphold the safety requirements for
@@ -1398,9 +1377,6 @@ pub unsafe extern "C" fn servo_webview_stop(webview: *mut WebView) -> ServoError
         if webview.is_null() {
             return ServoError::NullArgument;
         }
-        if !crate::handle_registry::is_live(webview, crate::handle_registry::HandleKind::WebView) {
-            return ServoError::InvalidArgument;
-        }
 
         // SAFETY: The caller is assumed to uphold the safety requirements for
         // `webview` documented above.
@@ -1424,9 +1400,6 @@ pub unsafe extern "C" fn servo_webview_clear_session_history(webview: *mut WebVi
     ServoError::catch_ffi(|| {
         if webview.is_null() {
             return ServoError::NullArgument;
-        }
-        if !crate::handle_registry::is_live(webview, crate::handle_registry::HandleKind::WebView) {
-            return ServoError::InvalidArgument;
         }
 
         // SAFETY: The caller is assumed to uphold the safety requirements for
@@ -1571,9 +1544,6 @@ pub unsafe extern "C" fn servo_webview_resize(
         if webview.is_null() {
             return ServoError::NullArgument;
         }
-        if !crate::handle_registry::is_live(webview, crate::handle_registry::HandleKind::WebView) {
-            return ServoError::InvalidArgument;
-        }
 
         // SAFETY: The caller is assumed to uphold the safety requirements for
         // `webview` documented above.
@@ -1597,9 +1567,6 @@ pub unsafe extern "C" fn servo_webview_set_focused(
     ServoError::catch_ffi(|| {
         if webview.is_null() {
             return ServoError::NullArgument;
-        }
-        if !crate::handle_registry::is_live(webview, crate::handle_registry::HandleKind::WebView) {
-            return ServoError::InvalidArgument;
         }
 
         // SAFETY: The caller is assumed to uphold the safety requirements for
@@ -1658,9 +1625,6 @@ pub unsafe extern "C" fn servo_webview_set_accessibility_active(
         if webview.is_null() {
             return ServoError::NullArgument;
         }
-        if !crate::handle_registry::is_live(webview, crate::handle_registry::HandleKind::WebView) {
-            return ServoError::InvalidArgument;
-        }
 
         // SAFETY: The caller is assumed to uphold the safety requirements for
         // `webview` documented above.
@@ -1682,9 +1646,6 @@ pub unsafe extern "C" fn servo_webview_show(webview: *mut WebView) -> ServoError
         if webview.is_null() {
             return ServoError::NullArgument;
         }
-        if !crate::handle_registry::is_live(webview, crate::handle_registry::HandleKind::WebView) {
-            return ServoError::InvalidArgument;
-        }
 
         // SAFETY: The caller is assumed to uphold the safety requirements for
         // `webview` documented above.
@@ -1705,9 +1666,6 @@ pub unsafe extern "C" fn servo_webview_hide(webview: *mut WebView) -> ServoError
     ServoError::catch_ffi(|| {
         if webview.is_null() {
             return ServoError::NullArgument;
-        }
-        if !crate::handle_registry::is_live(webview, crate::handle_registry::HandleKind::WebView) {
-            return ServoError::InvalidArgument;
         }
 
         // SAFETY: The caller is assumed to uphold the safety requirements for

@@ -2200,3 +2200,20 @@ fn test_parse_origin_agent_cluster_header() {
     };
     assert!(metadata.origin_agent_cluster);
 }
+
+#[test]
+fn test_is_nosniff_header() {
+    use net::http_loader::is_nosniff_header;
+
+    let mut headers = http::HeaderMap::new();
+    assert!(!is_nosniff_header(&headers));
+
+    headers.insert("x-content-type-options", HeaderValue::from_static("nosniff"));
+    assert!(is_nosniff_header(&headers));
+
+    headers.insert("X-Content-Type-Options", HeaderValue::from_static("  NoSniff "));
+    assert!(is_nosniff_header(&headers));
+
+    headers.insert("x-content-type-options", HeaderValue::from_static("other"));
+    assert!(!is_nosniff_header(&headers));
+}

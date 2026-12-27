@@ -3273,3 +3273,15 @@ pub fn parse_origin_agent_cluster_header(headers: &http::HeaderMap) -> bool {
     let item = raw.split(';').next().unwrap_or("").trim();
     item == "?1"
 }
+
+/// Returns `true` if `X-Content-Type-Options` is set to `nosniff` (case-insensitive).
+/// <https://fetch.spec.whatwg.org/#x-content-type-options-header>
+pub fn is_nosniff_header(headers: &http::HeaderMap) -> bool {
+    let Some(value) = headers.get("x-content-type-options") else {
+        return false;
+    };
+    let Ok(raw) = value.to_str() else {
+        return false;
+    };
+    raw.split(',').next().unwrap_or("").trim().eq_ignore_ascii_case("nosniff")
+}

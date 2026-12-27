@@ -20,6 +20,7 @@ jobs:
         env:
           LIB_LIBRARY_PATH: ${{ github.workspace }}/servo-capi-install/lib
           DYLD_LIBRARY_PATH: ${{ github.workspace }}/servo-capi-install/lib
+          LIBRARY_PATH: ${{ github.workspace }}/servo-capi-install/lib
         run: swift build -c release
       - name: Test
         working-directory: ports/macos

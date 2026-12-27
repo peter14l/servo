@@ -2327,9 +2327,22 @@ int test_capi_webview_and_builder_handle_guards(void)
     return 0;
 }
 
+int test_capi_version_and_platform_contract(void)
+{
+    const char* ver = servo_capi_version();
+    if (!ver || ver[0] == '\0')
+        return 1;
+    if (servo_capi_get_version() != SERVO_CAPI_VERSION)
+        return 1;
+    const char* platform = servo_capi_platform_name();
+    if (!platform || platform[0] == '\0')
+        return 1;
+    return 0;
+}
+
 int test_capi_rapid_handle_churn(void)
 {
-    for (int i = 0; i < 100; i++) {
+    for (int i = 0; i < 1000; i++) {
         ServoOptions* opts = servo_options_create();
         ServoPreferences* prefs = servo_preferences_create();
         ServoRequestContext* ctx = servo_request_context_create();
@@ -3572,6 +3585,7 @@ int run_c_api_tests(void)
     RUN_TEST(test_capi_bool_options_invalid_arg_table);
     RUN_TEST(test_capi_preferences_and_ucm_handle_guards);
     RUN_TEST(test_capi_webview_and_builder_handle_guards);
+    RUN_TEST(test_capi_version_and_platform_contract);
     RUN_TEST(test_capi_rapid_handle_churn);
     RUN_TEST(test_options_sandbox_secure_default);
     RUN_TEST(test_proxy_config_struct_size_validation);

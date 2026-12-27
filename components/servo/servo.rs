@@ -1535,6 +1535,22 @@ mod windows_sandbox {
     }
 
     #[repr(C)]
+    struct SidIdentifierAuthority {
+        value: [u8; 6],
+    }
+
+    #[repr(C)]
+    struct SidAndAttributes {
+        sid: *mut c_void,
+        attributes: u32,
+    }
+
+    #[repr(C)]
+    struct TokenMandatoryLabel {
+        label: SidAndAttributes,
+    }
+
+    #[repr(C)]
     struct IoCounters {
         read_operation_count: u64,
         write_operation_count: u64,
@@ -1581,6 +1597,12 @@ mod windows_sandbox {
     const JOB_OBJECT_UILIMIT_HANDLES: u32 = 0x00000001;
     const JOB_OBJECT_UILIMIT_DESKTOP: u32 = 0x00000020;
     const JOB_OBJECT_UILIMIT_GLOBALATOMS: u32 = 0x00000080;
+    const TOKEN_ADJUST_PRIVILEGES: u32 = 0x0020;
+    const TOKEN_ADJUST_DEFAULT: u32 = 0x0080;
+    const TOKEN_QUERY: u32 = 0x0008;
+    const TOKEN_INTEGRITY_LEVEL: i32 = 25;
+    const SE_GROUP_INTEGRITY: u32 = 0x00000020;
+    const SECURITY_MANDATORY_LOW_RID: u32 = 0x00001000;
 
     unsafe extern "system" {
         fn SetProcessMitigationPolicy(
@@ -1598,6 +1620,39 @@ mod windows_sandbox {
         ) -> i32;
         fn GetCurrentProcess() -> *mut c_void;
         fn CloseHandle(h_object: *mut c_void) -> i32;
+        fn OpenProcessToken(
+            process_handle: *mut c_void,
+            desired_access: u32,
+            token_handle: *mut *mut c_void,
+        ) -> i32;
+        fn AdjustTokenPrivileges(
+            token_handle: *mut c_void,
+            disable_all_privileges: i32,
+            new_state: *const c_void,
+            buffer_length: u32,
+            previous_state: *mut c_void,
+            return_length: *mut u32,
+        ) -> i32;
+        fn AllocateAndInitializeSid(
+            p_identifier_authority: *const SidIdentifierAuthority,
+            n_sub_authority_count: u8,
+            sub_authority_0: u32,
+            sub_authority_1: u32,
+            sub_authority_2: u32,
+            sub_authority_3: u32,
+            sub_authority_4: u32,
+            sub_authority_5: u32,
+            sub_authority_6: u32,
+            sub_authority_7: u32,
+            p_sid: *mut *mut c_void,
+        ) -> i32;
+        fn SetTokenInformation(
+            token_handle: *mut c_void,
+            token_information_class: i32,
+            token_information: *const c_void,
+            token_information_length: u32,
+        ) -> i32;
+        fn FreeSid(p_sid: *mut c_void) -> *mut c_void;
     }
 
     pub fn apply_windows_sandbox() {
@@ -1683,6 +1738,68 @@ mod windows_sandbox {
             ) == 0
             {
                 warn!("Windows sandbox: Failed to apply Child Process policy");
+            }
+        }
+
+        // 4d. Token Lockdown (Tier 2): disable privileges and lower integrity to Low Integrity
+        unsafe {
+            let mut token: *mut c_void = std::ptr::null_mut();
+            if OpenProcessToken(
+                GetCurrentProcess(),
+                TOKEN_ADJUST_PRIVILEGES | TOKEN_ADJUST_DEFAULT | TOKEN_QUERY,
+                &mut token,
+            ) != 0
+            {
+                if AdjustTokenPrivileges(
+                    token,
+                    1, // DisableAllPrivileges = TRUE
+                    std::ptr::null(),
+                    0,
+                    std::ptr::null_mut(),
+                    std::ptr::null_mut(),
+                ) == 0
+                {
+                    warn!("Windows sandbox: Failed to disable process token privileges");
+                }
+
+                let authority = SidIdentifierAuthority {
+                    value: [0, 0, 0, 0, 0, 16],
+                };
+                let mut low_sid: *mut c_void = std::ptr::null_mut();
+                if AllocateAndInitializeSid(
+                    &authority,
+                    1,
+                    SECURITY_MANDATORY_LOW_RID,
+                    0,
+                    0,
+                    0,
+                    0,
+                    0,
+                    0,
+                    0,
+                    &mut low_sid,
+                ) != 0
+                {
+                    let label = TokenMandatoryLabel {
+                        label: SidAndAttributes {
+                            sid: low_sid,
+                            attributes: SE_GROUP_INTEGRITY,
+                        },
+                    };
+                    if SetTokenInformation(
+                        token,
+                        TOKEN_INTEGRITY_LEVEL,
+                        &label as *const _ as *const c_void,
+                        std::mem::size_of::<TokenMandatoryLabel>() as u32,
+                    ) == 0
+                    {
+                        warn!("Windows sandbox: Failed to lower token integrity level");
+                    }
+                    FreeSid(low_sid);
+                }
+                CloseHandle(token);
+            } else {
+                warn!("Windows sandbox: Failed to open process token for lockdown");
             }
         }
 

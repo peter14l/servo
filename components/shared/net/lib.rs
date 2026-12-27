@@ -1332,6 +1332,8 @@ pub struct Metadata {
     pub redirected: bool,
     /// Detailed TLS metadata associated with the response, if any.
     pub tls_security_info: Option<TlsSecurityInfo>,
+    /// True if the response included `Origin-Agent-Cluster: ?1`.
+    pub origin_agent_cluster: bool,
 }
 
 impl Metadata {
@@ -1349,6 +1351,7 @@ impl Metadata {
             timing: None,
             redirected: false,
             tls_security_info: None,
+            origin_agent_cluster: false,
         }
     }
 

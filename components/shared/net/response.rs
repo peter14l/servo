@@ -134,6 +134,8 @@ pub struct Response {
     /// <https://fetch.spec.whatwg.org/#response-request-includes-credentials>
     /// A response has an associated request-includes-credentials, which is initially true.
     pub request_includes_credentials: bool,
+    /// True if the response included `Origin-Agent-Cluster: ?1`.
+    pub origin_agent_cluster: bool,
 }
 
 impl Response {
@@ -159,6 +161,7 @@ impl Response {
             range_requested: false,
             request_includes_credentials: true,
             redirect_taint: Default::default(),
+            origin_agent_cluster: false,
         }
     }
 
@@ -193,6 +196,7 @@ impl Response {
             range_requested: false,
             request_includes_credentials: true,
             redirect_taint: Default::default(),
+            origin_agent_cluster: false,
         }
     }
 
@@ -344,6 +348,7 @@ impl Response {
             metadata
                 .tls_security_info
                 .clone_from(&response.tls_security_info);
+            metadata.origin_agent_cluster = response.origin_agent_cluster;
             metadata
         }
 

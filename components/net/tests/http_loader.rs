@@ -2184,4 +2184,13 @@ fn test_parse_origin_agent_cluster_header() {
 
     headers.insert("origin-agent-cluster", HeaderValue::from_static("true"));
     assert!(!parse_origin_agent_cluster_header(&headers));
+
+    let url = ServoUrl::parse("https://example.com/").unwrap();
+    let mut response = Response::new(url, ResourceFetchTiming::new(ResourceTimingType::Navigation));
+    assert!(!response.origin_agent_cluster);
+    response.origin_agent_cluster = true;
+    let FetchMetadata::Unfiltered(metadata) = response.metadata().unwrap() else {
+        panic!("expected unfiltered metadata");
+    };
+    assert!(metadata.origin_agent_cluster);
 }

@@ -56,8 +56,8 @@ Servo is currently a prototype engine (README) and is **not** production ready b
 **Priority:** Critical  
 **Changes**
 - Default-on sandbox/multiprocess where supported; clear capability reporting (`servo_capi_is_sandboxing_supported`, `servo_options_set_sandbox` fail-closed on unsupported targets).
-- Windows sandbox Job Object & mitigation hardening (`JOB_OBJECT_LIMIT_ACTIVE_PROCESS | JOB_OBJECT_LIMIT_DIE_ON_UNHANDLED_EXCEPTION | JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`, `JobObjectBasicUIRestrictions`, `ProcessImageLoadPolicy`, and `ProcessChildProcessPolicy` in `components/servo/servo.rs`); AppContainer/broker profile remains tracked in `WINDOWS_SANDBOX_DESIGN.md`.
-- Network/cookie/storage isolation fixes: propagated top-level CHIPS `partition_key` into `Set-Cookie` handling (`components/net/cookie.rs`, `components/net/http_loader.rs`) with regression test `test_partitioned_cookie_cross_site_set_and_send`, plus `parse_origin_agent_cluster_header` (`components/net/http_loader.rs`).
+- Windows sandbox Job Object & mitigation hardening (`JOB_OBJECT_LIMIT_ACTIVE_PROCESS | JOB_OBJECT_LIMIT_DIE_ON_UNHANDLED_EXCEPTION | JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`, `JobObjectBasicUIRestrictions`, `ProcessImageLoadPolicy`, `ProcessChildProcessPolicy`, and Tier 2 token privilege-disable + Low Integrity SID lockdown in `components/servo/servo.rs`); AppContainer/broker profile remains tracked in `WINDOWS_SANDBOX_DESIGN.md`.
+- Network/cookie/storage isolation fixes: propagated top-level CHIPS `partition_key` into `Set-Cookie` handling (`components/net/cookie.rs`, `components/net/http_loader.rs`) with regression test `test_partitioned_cookie_cross_site_set_and_send`, plus `parse_origin_agent_cluster_header` wired into `Response`/`Metadata` (`components/shared/net/`, `components/net/http_loader.rs`).
 
 **Verification**
 - `cargo test --all-targets` (CI), C API integration tests, and Windows browser build

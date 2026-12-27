@@ -70,3 +70,9 @@ name = "fuzz_cookie_parse"
 path = "fuzz_targets/fuzz_cookie_parse.rs"
 test = false
 doc = false
+
+[[bin]]
+name = "fuzz_origin_agent_cluster"
+path = "fuzz_targets/fuzz_origin_agent_cluster.rs"
+test = false
+doc = false

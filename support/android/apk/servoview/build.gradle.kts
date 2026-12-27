@@ -19,7 +19,10 @@ android {
 
     ndkPath = getNdkDir()
 
-    defaultConfig { minSdk = libs.versions.android.sdk.min.get().toInt() }
+    defaultConfig {
+        minSdk = libs.versions.android.sdk.min.get().toInt()
+        consumerProguardFiles("consumer-rules.pro")
+    }
 
     lint { targetSdk = 33 }
 

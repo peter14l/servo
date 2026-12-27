@@ -2389,6 +2389,22 @@ int test_capi_site_data_and_value_invalid_args(void)
     return 0;
 }
 
+int test_capi_error_enum_and_struct_sizes(void)
+{
+    if (SERVO_ERROR_OK != 0)
+        return 1;
+    if (SERVO_ERROR_NULL_ARGUMENT >= 0 || SERVO_ERROR_INVALID_UTF8 >= 0
+        || SERVO_ERROR_INVALID_STATE >= 0 || SERVO_ERROR_INVALID_ARGUMENT >= 0
+        || SERVO_ERROR_WRONG_THREAD >= 0) {
+        return 1;
+    }
+    if (sizeof(ServoProxyConfig) == 0 || sizeof(ServoCookieFilter) == 0
+        || sizeof(ServoWebViewDelegate) == 0) {
+        return 1;
+    }
+    return 0;
+}
+
 int test_capi_soak_handle_lifecycle(void)
 {
     for (int i = 0; i < 2000; i++) {
@@ -3639,6 +3655,7 @@ int run_c_api_tests(void)
     RUN_TEST(test_capi_version_and_platform_contract);
     RUN_TEST(test_capi_rapid_handle_churn);
     RUN_TEST(test_capi_site_data_and_value_invalid_args);
+    RUN_TEST(test_capi_error_enum_and_struct_sizes);
     RUN_TEST(test_capi_soak_handle_lifecycle);
     RUN_TEST(test_options_sandbox_secure_default);
     RUN_TEST(test_proxy_config_struct_size_validation);

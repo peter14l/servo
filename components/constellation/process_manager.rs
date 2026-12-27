@@ -5,7 +5,7 @@
 use std::process::Child;
 
 use crossbeam_channel::{Receiver, Select};
-use log::debug;
+use log::{debug, warn};
 use profile_traits::mem::{ProfilerChan, ProfilerMsg};
 use servo_base::generic_channel::SendError;
 
@@ -27,49 +27,12 @@ impl Process {
             Self::Unsandboxed(child) => {
                 let _ = child.wait();
             },
-            Self::Sandboxed(pid) => {
-                wait_for_sandboxed_pid(*pid);
+            Self::Sandboxed(_pid) => {
+                // TODO: use nix::waitpid() on supported platforms.
+                warn!("wait() is not yet implemented for sandboxed processes.");
             },
         }
     }
-}
-
-#[cfg(unix)]
-fn wait_for_sandboxed_pid(pid: u32) {
-    unsafe extern "C" {
-        fn waitpid(pid: i32, status: *mut i32, options: i32) -> i32;
-    }
-    let mut status: i32 = 0;
-    unsafe {
-        let _ = waitpid(pid as i32, &mut status, 0);
-    }
-}
-
-#[cfg(target_os = "windows")]
-fn wait_for_sandboxed_pid(pid: u32) {
-    use std::ffi::c_void;
-
-    const SYNCHRONIZE: u32 = 0x00100000;
-    const INFINITE: u32 = 0xFFFFFFFF;
-
-    unsafe extern "system" {
-        fn OpenProcess(desired_access: u32, inherit_handle: i32, process_id: u32) -> *mut c_void;
-        fn WaitForSingleObject(handle: *mut c_void, milliseconds: u32) -> u32;
-        fn CloseHandle(handle: *mut c_void) -> i32;
-    }
-
-    unsafe {
-        let handle = OpenProcess(SYNCHRONIZE, 0, pid);
-        if !handle.is_null() {
-            let _ = WaitForSingleObject(handle, INFINITE);
-            let _ = CloseHandle(handle);
-        }
-    }
-}
-
-#[cfg(not(any(unix, target_os = "windows")))]
-fn wait_for_sandboxed_pid(_pid: u32) {
-    log::warn!("wait() is not implemented for sandboxed processes on this target.");
 }
 
 type ProcessReceiver = Receiver<Result<(), SendError>>;

@@ -113,5 +113,5 @@ Applied in `create_sandbox()` inside the child process before JS engine initiali
 - Enforces `JOB_OBJECT_LIMIT_ACTIVE_PROCESS = 1`, `JOB_OBJECT_LIMIT_DIE_ON_UNHANDLED_EXCEPTION`, `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`, and `JobobjectBasicUiRestrictions` (`HANDLES | DESKTOP | GLOBALATOMS`).
 
 ### Phase 3: Restricted Token & AppContainer Profile (In Progress)
-- Landed in-process Tier 2 token lockdown (`AdjustTokenPrivileges` with `DisableAllPrivileges = 1` + `SetTokenInformation` lowering to `SECURITY_MANDATORY_LOW_RID`), `ensure_appcontainer_profile()`, `AppContainerLaunchAttributes`, and `StartupInfoExW` (`components/servo/servo.rs`), plus brokered `CreateProcessW` + `EXTENDED_STARTUPINFO_PRESENT` AppContainer child launching (`windows_appcontainer::spawn_appcontainer_child` in `components/constellation/sandboxing.rs`).
-- Remaining: shared-memory D3D11/DXGI handles for zero-copy rendering without win32k access.
+- Landed in-process Tier 2 token lockdown (`AdjustTokenPrivileges` with `DisableAllPrivileges = 1` + `SetTokenInformation` lowering to `SECURITY_MANDATORY_LOW_RID`), `ensure_appcontainer_profile()`, `AppContainerLaunchAttributes`, `StartupInfoExW`, `OwnedWin32Handle`, and `duplicate_handle_for_process` (`components/servo/servo.rs`).
+- Remaining: wiring AppContainer child launching out of `constellation` (which is `#![deny(unsafe_code)]`) into a broker crate/callback, plus shared-memory D3D11/DXGI handles for zero-copy rendering without win32k access.

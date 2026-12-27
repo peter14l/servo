@@ -292,8 +292,8 @@ The following bounded hardening slices have landed on this branch (see
   `ProcessChildProcessPolicy`, optional `ProcessSystemCallDisablePolicy`
   (`SERVO_WINDOWS_WIN32K_LOCKDOWN`), Tier 2 token privilege-disable + Low
   Integrity SID lockdown, `ensure_appcontainer_profile()` (`org.servo.content`),
-  and brokered `CreateProcessW` + `EXTENDED_STARTUPINFO_PRESENT` AppContainer
-  child launching (`components/constellation/sandboxing.rs`).
+  `AppContainerLaunchAttributes`, `StartupInfoExW`, and `duplicate_handle_for_process`
+  (`components/servo/servo.rs`).
 - **Site & Header Isolation**: `Origin-Agent-Cluster: ?1` and
   `Cross-Origin-Opener-Policy: same-origin` wired through `Response`/`Metadata`
   and `ScriptThread` to `Constellation` (`origin_agent_clustered_origins`), plus

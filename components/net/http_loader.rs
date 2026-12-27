@@ -2552,6 +2552,10 @@ async fn http_network_fetch(
         request.url()
     );
     response.headers = response_stream.headers().clone();
+    response.origin_agent_cluster = parse_origin_agent_cluster_header(&response.headers);
+    response.coop_same_origin = parse_coop_same_origin(&response.headers);
+    response.nosniff = is_nosniff_header(&response.headers);
+    response.coep_require_corp = parse_coep_require_corp(&response.headers);
     response.referrer = request.referrer.to_url().cloned();
     response.referrer_policy = request.referrer_policy;
 
@@ -3255,4 +3259,173 @@ fn set_requests_referrer_policy_on_redirect(request: &mut Request, response: &Re
     if referrer_policy != ReferrerPolicy::EmptyString {
         request.referrer_policy = referrer_policy;
     }
+}
+
+/// Parses an `Origin-Agent-Cluster` response header (RFC 8941 structured boolean).
+///
+/// Returns `true` when the header is present with a structured boolean value of `?1`
+/// (ignoring optional parameters), and `false` otherwise.
+/// <https://html.spec.whatwg.org/multipage/#initialise-the-origin-agent-cluster-map>
+pub fn parse_origin_agent_cluster_header(headers: &http::HeaderMap) -> bool {
+    let Some(value) = headers.get("origin-agent-cluster") else {
+        return false;
+    };
+    let Ok(raw) = value.to_str() else {
+        return false;
+    };
+    let item = raw.split(';').next().unwrap_or("").trim();
+    item == "?1"
+}
+
+/// Returns `true` if `X-Content-Type-Options` is set to `nosniff` (case-insensitive).
+/// <https://fetch.spec.whatwg.org/#x-content-type-options-header>
+pub fn is_nosniff_header(headers: &http::HeaderMap) -> bool {
+    let Some(value) = headers.get("x-content-type-options") else {
+        return false;
+    };
+    let Ok(raw) = value.to_str() else {
+        return false;
+    };
+    raw.split(',')
+        .next()
+        .unwrap_or("")
+        .trim()
+        .eq_ignore_ascii_case("nosniff")
+}
+
+/// Returns `true` if `Cross-Origin-Opener-Policy` specifies `same-origin`.
+/// <https://html.spec.whatwg.org/multipage/#obtain-coop>
+pub fn parse_coop_same_origin(headers: &http::HeaderMap) -> bool {
+    let Some(value) = headers.get("cross-origin-opener-policy") else {
+        return false;
+    };
+    let Ok(raw) = value.to_str() else {
+        return false;
+    };
+    let token = raw.split(';').next().unwrap_or("").trim();
+    token == "same-origin"
+}
+
+/// Returns `true` if a `nosniff` response must be blocked as a script or stylesheet
+/// based on its MIME type essence (<https://fetch.spec.whatwg.org/#should-response-to-request-be-blocked-due-to-nosniff?>).
+pub fn should_block_nosniff_script_or_style(
+    nosniff: bool,
+    mime_essence: &str,
+    is_script: bool,
+    is_style: bool,
+) -> bool {
+    if !nosniff {
+        return false;
+    }
+    let essence = mime_essence.trim().to_ascii_lowercase();
+    if is_script {
+        return !matches!(
+            essence.as_str(),
+            "application/ecmascript" |
+                "application/javascript" |
+                "application/x-ecmascript" |
+                "application/x-javascript" |
+                "text/ecmascript" |
+                "text/javascript" |
+                "text/javascript1.0" |
+                "text/javascript1.1" |
+                "text/javascript1.2" |
+                "text/javascript1.3" |
+                "text/javascript1.4" |
+                "text/javascript1.5" |
+                "text/jscript" |
+                "text/livescript" |
+                "text/x-ecmascript" |
+                "text/x-javascript"
+        );
+    }
+    if is_style {
+        return essence != "text/css";
+    }
+    false
+}
+
+/// Parses `Cross-Origin-Resource-Policy` (`same-origin`, `same-site`, `cross-origin`).
+/// <https://fetch.spec.whatwg.org/#cross-origin-resource-policy-header>
+pub fn parse_corp_header(headers: &http::HeaderMap) -> &'static str {
+    let Some(value) = headers.get("cross-origin-resource-policy") else {
+        return "";
+    };
+    let Ok(raw) = value.to_str() else {
+        return "";
+    };
+    match raw.trim() {
+        "same-origin" => "same-origin",
+        "same-site" => "same-site",
+        "cross-origin" => "cross-origin",
+        _ => "",
+    }
+}
+
+/// Returns `true` if `Cross-Origin-Embedder-Policy` is `require-corp` or `credentialless`.
+/// <https://html.spec.whatwg.org/multipage/#obtain-an-embedder-policy>
+pub fn parse_coep_require_corp(headers: &http::HeaderMap) -> bool {
+    let Some(value) = headers.get("cross-origin-embedder-policy") else {
+        return false;
+    };
+    let Ok(raw) = value.to_str() else {
+        return false;
+    };
+    let token = raw.split(';').next().unwrap_or("").trim();
+    matches!(token, "require-corp" | "credentialless")
+}
+
+/// Evaluates whether a response with `Cross-Origin-Resource-Policy` must be blocked
+/// under `COEP: require-corp` or explicit `same-origin` policy.
+pub fn is_corp_blocked(
+    corp_policy: &str,
+    request_origin_host: Option<&str>,
+    response_origin_host: Option<&str>,
+    is_coep_require_corp: bool,
+) -> bool {
+    let same_origin = request_origin_host.is_some() && request_origin_host == response_origin_host;
+    match corp_policy {
+        "same-origin" => !same_origin,
+        "cross-origin" => false,
+        "same-site" => !same_origin,
+        _ => is_coep_require_corp && !same_origin,
+    }
+}
+
+/// Returns `true` if `Permissions-Policy` explicitly disables `feature` via `<feature>=()`.
+pub fn parse_permissions_policy_feature_disabled(headers: &http::HeaderMap, feature: &str) -> bool {
+    let Some(value) = headers.get("permissions-policy") else {
+        return false;
+    };
+    let Ok(raw) = value.to_str() else {
+        return false;
+    };
+    raw.split(',').any(|directive| {
+        let Some((name, allowlist)) = directive.split_once('=') else {
+            return false;
+        };
+        name.trim().eq_ignore_ascii_case(feature) && allowlist.trim() == "()"
+    })
+}
+
+/// Parses `Clear-Site-Data` header directives into `(cache, cookies, storage)`.
+/// <https://w3c.github.io/webappsec-clear-site-data/#header>
+pub fn parse_clear_site_data_types(headers: &http::HeaderMap) -> (bool, bool, bool) {
+    let Some(value) = headers.get("clear-site-data") else {
+        return (false, false, false);
+    };
+    let Ok(raw) = value.to_str() else {
+        return (false, false, false);
+    };
+    let (mut cache, mut cookies, mut storage) = (false, false, false);
+    for item in raw.split(',').map(str::trim) {
+        match item {
+            "\"*\"" => return (true, true, true),
+            "\"cache\"" => cache = true,
+            "\"cookies\"" => cookies = true,
+            "\"storage\"" => storage = true,
+            _ => {},
+        }
+    }
+    (cache, cookies, storage)
 }

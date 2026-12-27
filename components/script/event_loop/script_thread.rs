@@ -3410,6 +3410,11 @@ impl ScriptThread {
         let final_url = metadata.final_url.clone();
         let _ = script_to_constellation_chan
             .send(ScriptToConstellationMessage::SetFinalUrl(final_url.clone()));
+        if metadata.origin_agent_cluster || metadata.coop_same_origin {
+            let _ = script_to_constellation_chan.send(
+                ScriptToConstellationMessage::SetOriginAgentCluster(final_url.origin()),
+            );
+        }
 
         debug!(
             "ScriptThread: loading {} on pipeline {:?}",

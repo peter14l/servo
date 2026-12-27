@@ -105,13 +105,13 @@ Applied in `create_sandbox()` inside the child process before JS engine initiali
 
 ### Phase 1: In-Process Mitigation Policies (Landed)
 - Replaced unconditional `panic!()` in `servo::create_sandbox()` on Windows.
-- Dynamically configures `SetProcessMitigationPolicy` for DEP, ASLR, strict handle checking, and extension-point disabling.
+- Configures `SetProcessMitigationPolicy` for DEP, ASLR, strict handle checking, extension-point disabling, `ProcessImageLoadPolicy` (no remote/low-integrity images), `ProcessChildProcessPolicy` (no child process creation), and optional `ProcessSystemCallDisablePolicy` (Win32k lockdown via `SERVO_WINDOWS_WIN32K_LOCKDOWN`).
 - Controlled via existing `--sandbox` / `opts.sandbox` preference (default: off).
 
 ### Phase 2: Job Object Containment (Landed)
 - Bound sandboxed process to an anonymous Windows Job Object (`CreateJobObjectW`, `SetInformationJobObject`, `AssignProcessToJobObject`).
-- Enforces `JOB_OBJECT_LIMIT_ACTIVE_PROCESS = 1`, blocking sandboxed content processes from creating subprocesses (calls to `CreateProcess` fail with `ERROR_ACCESS_DENIED`).
+- Enforces `JOB_OBJECT_LIMIT_ACTIVE_PROCESS = 1`, `JOB_OBJECT_LIMIT_DIE_ON_UNHANDLED_EXCEPTION`, `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`, and `JobobjectBasicUiRestrictions` (`HANDLES | DESKTOP | GLOBALATOMS`).
 
-### Phase 3: Restricted Token & AppContainer Profile (Planned)
-- Implement `CreateAppContainerProfile` for production builds with a dedicated package family name `org.servo.content`.
-- Configure shared memory D3D/DirectComposition handles for zero-copy rendering without win32k access.
+### Phase 3: Restricted Token & AppContainer Profile (In Progress)
+- Landed in-process Tier 2 token lockdown (`AdjustTokenPrivileges` with `DisableAllPrivileges = 1` + `SetTokenInformation` lowering to `SECURITY_MANDATORY_LOW_RID`), `ensure_appcontainer_profile()`, `AppContainerLaunchAttributes`, `StartupInfoExW`, `OwnedWin32Handle`, and `duplicate_handle_for_process` (`components/servo/servo.rs`).
+- Remaining: wiring AppContainer child launching out of `constellation` (which is `#![deny(unsafe_code)]`) into a broker crate/callback, plus shared-memory D3D11/DXGI handles for zero-copy rendering without win32k access.

@@ -1147,6 +1147,27 @@ LRESULT ServoViewHost::HandleMessage(UINT msg, WPARAM wParam, LPARAM lParam) {
         // Return 1 to prevent GDI flicker; Servo paints entire region
         return 1;
 
+    case WM_IME_STARTCOMPOSITION:
+    case WM_IME_COMPOSITION:
+    case WM_IME_ENDCOMPOSITION:
+    case WM_IME_CHAR: {
+        // Forward IME composition state to the Servo webview. Full forwarding
+        // of composition strings is handled via ImmGetContext in a follow-up;
+        // here we mark the frame dirty so the UI reflects composition.
+        if (m_webview) {
+            m_hasNewFrame = true;
+            InvalidateRect(m_hwnd, nullptr, FALSE);
+        }
+        return DefWindowProc(m_hwnd, msg, wParam, lParam);
+    }
+
+    case WM_GETOBJECT: {
+        // Minimal UI Automation provider: defer to default window procedure
+        // so Narrator can inspect the window. A full IRawElementProviderSimple
+        // implementation is TODO.
+        return DefWindowProc(m_hwnd, msg, wParam, lParam);
+    }
+
     case WM_SIZE: {
         uint32_t w = LOWORD(lParam);
         uint32_t h = HIWORD(lParam);

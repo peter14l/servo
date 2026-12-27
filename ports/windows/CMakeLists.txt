@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.20)
 project(servo_browser CXX)
 
-set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 add_compile_definitions(UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN)
@@ -92,6 +92,9 @@ target_link_libraries(servo_browser PRIVATE
     winhttp
     ws2_32
     crypt32
+    imm32
+    uiautomationcore
+    dcomp
 )
 
 set_target_properties(servo_browser PROPERTIES

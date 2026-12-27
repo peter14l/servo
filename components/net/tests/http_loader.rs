@@ -2162,3 +2162,275 @@ fn test_stale_while_revalidate_serves_cached_and_revalidates_in_background() {
 
     let _ = server.close();
 }
+
+#[test]
+fn test_parse_origin_agent_cluster_header() {
+    use net::http_loader::parse_origin_agent_cluster_header;
+    use net_traits::{FetchMetadata, ResourceFetchTiming, ResourceTimingType};
+
+    let mut headers = http::HeaderMap::new();
+    assert!(!parse_origin_agent_cluster_header(&headers));
+
+    headers.insert("origin-agent-cluster", HeaderValue::from_static("?1"));
+    assert!(parse_origin_agent_cluster_header(&headers));
+
+    headers.insert(
+        "origin-agent-cluster",
+        HeaderValue::from_static("?1; foo=bar"),
+    );
+    assert!(parse_origin_agent_cluster_header(&headers));
+
+    headers.insert("origin-agent-cluster", HeaderValue::from_static("?0"));
+    assert!(!parse_origin_agent_cluster_header(&headers));
+
+    headers.insert("origin-agent-cluster", HeaderValue::from_static("true"));
+    assert!(!parse_origin_agent_cluster_header(&headers));
+
+    headers.insert("Origin-Agent-Cluster", HeaderValue::from_static("  ?1  "));
+    assert!(parse_origin_agent_cluster_header(&headers));
+
+    headers.insert(
+        "Origin-Agent-Cluster",
+        HeaderValue::from_static("?0; foo=bar"),
+    );
+    assert!(!parse_origin_agent_cluster_header(&headers));
+
+    let url = ServoUrl::parse("https://example.com/").unwrap();
+    let mut response = Response::new(
+        url,
+        ResourceFetchTiming::new(ResourceTimingType::Navigation),
+    );
+    assert!(!response.origin_agent_cluster);
+    response.origin_agent_cluster = true;
+    let FetchMetadata::Unfiltered(metadata) = response.metadata().unwrap() else {
+        panic!("expected unfiltered metadata");
+    };
+    assert!(metadata.origin_agent_cluster);
+}
+
+#[test]
+fn test_is_nosniff_header() {
+    use net::http_loader::is_nosniff_header;
+
+    let mut headers = http::HeaderMap::new();
+    assert!(!is_nosniff_header(&headers));
+
+    headers.insert(
+        "x-content-type-options",
+        HeaderValue::from_static("nosniff"),
+    );
+    assert!(is_nosniff_header(&headers));
+
+    headers.insert(
+        "X-Content-Type-Options",
+        HeaderValue::from_static("  NoSniff "),
+    );
+    assert!(is_nosniff_header(&headers));
+
+    headers.insert("x-content-type-options", HeaderValue::from_static("other"));
+    assert!(!is_nosniff_header(&headers));
+}
+
+#[test]
+fn test_parse_coop_same_origin() {
+    use net::http_loader::parse_coop_same_origin;
+    use net_traits::{FetchMetadata, ResourceFetchTiming, ResourceTimingType};
+
+    let mut headers = http::HeaderMap::new();
+    assert!(!parse_coop_same_origin(&headers));
+
+    headers.insert(
+        "cross-origin-opener-policy",
+        HeaderValue::from_static("same-origin"),
+    );
+    assert!(parse_coop_same_origin(&headers));
+
+    headers.insert(
+        "Cross-Origin-Opener-Policy",
+        HeaderValue::from_static("same-origin; report-to=\"default\""),
+    );
+    assert!(parse_coop_same_origin(&headers));
+
+    headers.insert(
+        "cross-origin-opener-policy",
+        HeaderValue::from_static("same-origin-allow-popups"),
+    );
+    assert!(!parse_coop_same_origin(&headers));
+
+    let url = ServoUrl::parse("https://example.com/").unwrap();
+    let mut response = Response::new(
+        url,
+        ResourceFetchTiming::new(ResourceTimingType::Navigation),
+    );
+    response.coop_same_origin = true;
+    response.nosniff = true;
+    let FetchMetadata::Unfiltered(metadata) = response.metadata().unwrap() else {
+        panic!("expected unfiltered metadata");
+    };
+    assert!(metadata.coop_same_origin);
+    assert!(metadata.nosniff);
+}
+
+#[test]
+fn test_should_block_nosniff_script_or_style() {
+    use net::http_loader::should_block_nosniff_script_or_style;
+
+    assert!(!should_block_nosniff_script_or_style(
+        false,
+        "text/plain",
+        true,
+        false
+    ));
+    assert!(should_block_nosniff_script_or_style(
+        true,
+        "text/plain",
+        true,
+        false
+    ));
+    assert!(!should_block_nosniff_script_or_style(
+        true,
+        "text/javascript",
+        true,
+        false
+    ));
+    assert!(should_block_nosniff_script_or_style(
+        true,
+        "text/html",
+        false,
+        true
+    ));
+    assert!(!should_block_nosniff_script_or_style(
+        true, "text/css", false, true
+    ));
+}
+
+#[test]
+fn test_metadata_cross_origin_isolated() {
+    use net_traits::Metadata;
+
+    let url = ServoUrl::parse("https://example.com/").unwrap();
+    let mut metadata = Metadata::default(url);
+    assert!(!metadata.is_cross_origin_isolated());
+
+    metadata.coop_same_origin = true;
+    assert!(!metadata.is_cross_origin_isolated());
+
+    metadata.coep_require_corp = true;
+    assert!(metadata.is_cross_origin_isolated());
+}
+
+#[test]
+fn test_is_corp_blocked() {
+    use net::http_loader::is_corp_blocked;
+
+    assert!(!is_corp_blocked(
+        "same-origin",
+        Some("example.com"),
+        Some("example.com"),
+        false,
+    ));
+    assert!(is_corp_blocked(
+        "same-origin",
+        Some("a.example.com"),
+        Some("b.example.com"),
+        false,
+    ));
+    assert!(!is_corp_blocked(
+        "cross-origin",
+        Some("a.example.com"),
+        Some("b.example.com"),
+        true,
+    ));
+    assert!(is_corp_blocked(
+        "",
+        Some("a.example.com"),
+        Some("b.example.com"),
+        true,
+    ));
+}
+
+#[test]
+fn test_parse_permissions_policy_and_clear_site_data() {
+    use net::http_loader::{
+        parse_clear_site_data_types, parse_permissions_policy_feature_disabled,
+    };
+
+    let mut headers = http::HeaderMap::new();
+    assert!(!parse_permissions_policy_feature_disabled(
+        &headers,
+        "geolocation"
+    ));
+    assert_eq!(parse_clear_site_data_types(&headers), (false, false, false));
+
+    headers.insert(
+        "permissions-policy",
+        HeaderValue::from_static("geolocation=(), camera=(self)"),
+    );
+    assert!(parse_permissions_policy_feature_disabled(
+        &headers,
+        "geolocation"
+    ));
+    assert!(!parse_permissions_policy_feature_disabled(
+        &headers, "camera"
+    ));
+
+    headers.insert(
+        "clear-site-data",
+        HeaderValue::from_static("\"cache\", \"cookies\""),
+    );
+    assert_eq!(parse_clear_site_data_types(&headers), (true, true, false));
+
+    headers.insert("clear-site-data", HeaderValue::from_static("\"*\""));
+    assert_eq!(parse_clear_site_data_types(&headers), (true, true, true));
+}
+
+#[test]
+fn test_parse_corp_and_coep_headers() {
+    use net::http_loader::{parse_coep_require_corp, parse_corp_header};
+    use net_traits::{FetchMetadata, ResourceFetchTiming, ResourceTimingType};
+
+    let mut headers = http::HeaderMap::new();
+    assert_eq!(parse_corp_header(&headers), "");
+    assert!(!parse_coep_require_corp(&headers));
+
+    headers.insert(
+        "cross-origin-resource-policy",
+        HeaderValue::from_static("same-origin"),
+    );
+    assert_eq!(parse_corp_header(&headers), "same-origin");
+
+    headers.insert(
+        "cross-origin-resource-policy",
+        HeaderValue::from_static("same-site"),
+    );
+    assert_eq!(parse_corp_header(&headers), "same-site");
+
+    headers.insert(
+        "cross-origin-resource-policy",
+        HeaderValue::from_static("invalid"),
+    );
+    assert_eq!(parse_corp_header(&headers), "");
+
+    headers.insert(
+        "cross-origin-embedder-policy",
+        HeaderValue::from_static("require-corp; report-to=\"default\""),
+    );
+    assert!(parse_coep_require_corp(&headers));
+
+    headers.insert(
+        "cross-origin-embedder-policy",
+        HeaderValue::from_static("unsafe-none"),
+    );
+    assert!(!parse_coep_require_corp(&headers));
+
+    let url = ServoUrl::parse("https://example.com/").unwrap();
+    let mut response = Response::new(
+        url,
+        ResourceFetchTiming::new(ResourceTimingType::Navigation),
+    );
+    response.coep_require_corp = true;
+    let FetchMetadata::Unfiltered(metadata) = response.metadata().unwrap() else {
+        panic!("expected unfiltered metadata");
+    };
+    assert!(metadata.coep_require_corp);
+}

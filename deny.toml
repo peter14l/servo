@@ -59,6 +59,8 @@ ignore = [
     "RUSTSEC-2026-0370",
     # zvariant_derive 5.15.0 — unmaintained (owner: servo-deps, expires: 2027-06-01).
     "RUSTSEC-2026-0372",
+    # zbus 5.19.0 (via accesskit_unix 0.21.1) — pending upstream accesskit/zbus 6.9+ upgrade (owner: servo-security, expires: 2027-03-01).
+    "RUSTSEC-2026-0724",
 
     # Tracking upstream patch; dependency is already present at this revision.
     # cookie 0.16.2 and 0.18.2 — CVE pending upstream patch (owner: servo-security, expires: 2027-03-01).

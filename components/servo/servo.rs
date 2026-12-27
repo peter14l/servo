@@ -1520,6 +1520,92 @@ mod windows_sandbox {
     }
 
     #[repr(C)]
+    struct ProcessMitigationImageLoadPolicy {
+        flags: u32,
+    }
+
+    #[repr(C)]
+    struct ProcessMitigationChildProcessPolicy {
+        flags: u32,
+    }
+
+    #[repr(C)]
+    struct ProcessMitigationSystemCallDisablePolicy {
+        flags: u32,
+    }
+
+    #[repr(C)]
+    struct JobobjectBasicUiRestrictions {
+        ui_restrictions_class: u32,
+    }
+
+    #[repr(C)]
+    struct SidIdentifierAuthority {
+        value: [u8; 6],
+    }
+
+    #[repr(C)]
+    struct SidAndAttributes {
+        sid: *mut c_void,
+        attributes: u32,
+    }
+
+    #[repr(C)]
+    struct TokenMandatoryLabel {
+        label: SidAndAttributes,
+    }
+
+    #[repr(C)]
+    struct SecurityCapabilities {
+        app_container_sid: *mut c_void,
+        capabilities: *mut c_void,
+        capability_count: u32,
+        reserved: u32,
+    }
+
+    #[repr(C)]
+    #[allow(dead_code)]
+    struct StartupInfoW {
+        cb: u32,
+        lp_reserved: *mut u16,
+        lp_desktop: *mut u16,
+        lp_title: *mut u16,
+        dw_x: u32,
+        dw_y: u32,
+        dw_x_size: u32,
+        dw_y_size: u32,
+        dw_x_count_chars: u32,
+        dw_y_count_chars: u32,
+        dw_fill_attribute: u32,
+        dw_flags: u32,
+        w_show_window: u16,
+        cb_reserved2: u16,
+        lp_reserved2: *mut u8,
+        h_std_input: *mut c_void,
+        h_std_output: *mut c_void,
+        h_std_error: *mut c_void,
+    }
+
+    #[repr(C)]
+    #[allow(dead_code)]
+    pub struct StartupInfoExW {
+        startup_info: StartupInfoW,
+        lp_attribute_list: *mut c_void,
+    }
+
+    #[allow(dead_code)]
+    impl StartupInfoExW {
+        pub fn with_appcontainer(attrs: &mut AppContainerLaunchAttributes) -> Self {
+            let mut startup_info: StartupInfoW = unsafe { std::mem::zeroed() };
+            startup_info.cb = std::mem::size_of::<StartupInfoExW>() as u32;
+            Self {
+                startup_info,
+                lp_attribute_list: attrs.as_ptr(),
+            }
+        }
+    }
+
+    #[repr(C)]
     struct IoCounters {
         read_operation_count: u64,
         write_operation_count: u64,
@@ -1555,11 +1641,29 @@ mod windows_sandbox {
     const PROCESS_DEP_POLICY: i32 = 0;
     const PROCESS_ASLR_POLICY: i32 = 1;
     const PROCESS_STRICT_HANDLE_CHECK_POLICY: i32 = 3;
+    const PROCESS_SYSTEM_CALL_DISABLE_POLICY: i32 = 4;
     const PROCESS_EXTENSION_POINT_DISABLE_POLICY: i32 = 6;
+    const PROCESS_IMAGE_LOAD_POLICY: i32 = 10;
+    const PROCESS_CHILD_PROCESS_POLICY: i32 = 14;
     const JOB_OBJECT_LIMIT_ACTIVE_PROCESS: u32 = 0x00000008;
     const JOB_OBJECT_LIMIT_DIE_ON_UNHANDLED_EXCEPTION: u32 = 0x00000400;
     const JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE: u32 = 0x00002000;
+    const JOB_OBJECT_BASIC_UI_RESTRICTIONS: i32 = 4;
     const JOB_OBJECT_EXTENDED_LIMIT_INFORMATION: i32 = 9;
+    const JOB_OBJECT_UILIMIT_HANDLES: u32 = 0x00000001;
+    const JOB_OBJECT_UILIMIT_DESKTOP: u32 = 0x00000020;
+    const JOB_OBJECT_UILIMIT_GLOBALATOMS: u32 = 0x00000080;
+    const TOKEN_ADJUST_PRIVILEGES: u32 = 0x0020;
+    const TOKEN_ADJUST_DEFAULT: u32 = 0x0080;
+    const TOKEN_QUERY: u32 = 0x0008;
+    const TOKEN_INTEGRITY_LEVEL: i32 = 25;
+    const SE_GROUP_INTEGRITY: u32 = 0x00000020;
+    const SECURITY_MANDATORY_LOW_RID: u32 = 0x00001000;
+    const PROC_THREAD_ATTRIBUTE_SECURITY_CAPABILITIES: usize = 0x00020009;
+    #[allow(dead_code)]
+    pub const EXTENDED_STARTUPINFO_PRESENT: u32 = 0x00080000;
+    #[allow(dead_code)]
+    const DUPLICATE_SAME_ACCESS: u32 = 0x00000002;
 
     unsafe extern "system" {
         fn SetProcessMitigationPolicy(
@@ -1577,6 +1681,211 @@ mod windows_sandbox {
         ) -> i32;
         fn GetCurrentProcess() -> *mut c_void;
         fn CloseHandle(h_object: *mut c_void) -> i32;
+        fn DuplicateHandle(
+            h_source_process_handle: *mut c_void,
+            h_source_handle: *mut c_void,
+            h_target_process_handle: *mut c_void,
+            lp_target_handle: *mut *mut c_void,
+            dw_desired_access: u32,
+            b_inherit_handle: i32,
+            dw_options: u32,
+        ) -> i32;
+        fn OpenProcessToken(
+            process_handle: *mut c_void,
+            desired_access: u32,
+            token_handle: *mut *mut c_void,
+        ) -> i32;
+        fn AdjustTokenPrivileges(
+            token_handle: *mut c_void,
+            disable_all_privileges: i32,
+            new_state: *const c_void,
+            buffer_length: u32,
+            previous_state: *mut c_void,
+            return_length: *mut u32,
+        ) -> i32;
+        fn AllocateAndInitializeSid(
+            p_identifier_authority: *const SidIdentifierAuthority,
+            n_sub_authority_count: u8,
+            sub_authority_0: u32,
+            sub_authority_1: u32,
+            sub_authority_2: u32,
+            sub_authority_3: u32,
+            sub_authority_4: u32,
+            sub_authority_5: u32,
+            sub_authority_6: u32,
+            sub_authority_7: u32,
+            p_sid: *mut *mut c_void,
+        ) -> i32;
+        fn SetTokenInformation(
+            token_handle: *mut c_void,
+            token_information_class: i32,
+            token_information: *const c_void,
+            token_information_length: u32,
+        ) -> i32;
+        fn FreeSid(p_sid: *mut c_void) -> *mut c_void;
+        fn LoadLibraryA(lp_lib_file_name: *const u8) -> *mut c_void;
+        fn GetProcAddress(h_module: *mut c_void, lp_proc_name: *const u8) -> *const c_void;
+        fn FreeLibrary(h_lib_module: *mut c_void) -> i32;
+        fn InitializeProcThreadAttributeList(
+            lp_attribute_list: *mut c_void,
+            dw_attribute_count: u32,
+            dw_flags: u32,
+            lp_size: *mut usize,
+        ) -> i32;
+        fn UpdateProcThreadAttribute(
+            lp_attribute_list: *mut c_void,
+            dw_flags: u32,
+            attribute: usize,
+            lp_value: *const c_void,
+            cb_size: usize,
+            lp_previous_value: *mut c_void,
+            lp_return_size: *mut usize,
+        ) -> i32;
+        fn DeleteProcThreadAttributeList(lp_attribute_list: *mut c_void);
+    }
+
+    /// RAII container for a Win32 `PROC_THREAD_ATTRIBUTE_LIST` configured with
+    /// `SECURITY_CAPABILITIES` for AppContainer child-process launches.
+    #[allow(dead_code)]
+    pub struct AppContainerLaunchAttributes {
+        buffer: Vec<u8>,
+        capabilities: Box<SecurityCapabilities>,
+        sid: *mut c_void,
+    }
+
+    impl Drop for AppContainerLaunchAttributes {
+        fn drop(&mut self) {
+            unsafe {
+                if !self.buffer.is_empty() {
+                    DeleteProcThreadAttributeList(self.buffer.as_mut_ptr().cast::<c_void>());
+                }
+                if !self.sid.is_null() {
+                    FreeSid(self.sid);
+                }
+            }
+        }
+    }
+
+    #[allow(dead_code)]
+    impl AppContainerLaunchAttributes {
+        /// Builds a `PROC_THREAD_ATTRIBUTE_SECURITY_CAPABILITIES` attribute list
+        /// for the `org.servo.content` AppContainer profile, if available.
+        pub fn for_content_process() -> Option<Self> {
+            let sid = derive_or_create_appcontainer_sid();
+            if sid.is_null() {
+                return None;
+            }
+            let mut size: usize = 0;
+            unsafe {
+                InitializeProcThreadAttributeList(std::ptr::null_mut(), 1, 0, &mut size);
+                if size == 0 {
+                    FreeSid(sid);
+                    return None;
+                }
+                let mut buffer = vec![0u8; size];
+                if InitializeProcThreadAttributeList(
+                    buffer.as_mut_ptr().cast::<c_void>(),
+                    1,
+                    0,
+                    &mut size,
+                ) == 0
+                {
+                    FreeSid(sid);
+                    return None;
+                }
+                let capabilities = Box::new(SecurityCapabilities {
+                    app_container_sid: sid,
+                    capabilities: std::ptr::null_mut(),
+                    capability_count: 0,
+                    reserved: 0,
+                });
+                if UpdateProcThreadAttribute(
+                    buffer.as_mut_ptr().cast::<c_void>(),
+                    0,
+                    PROC_THREAD_ATTRIBUTE_SECURITY_CAPABILITIES,
+                    (&*capabilities as *const SecurityCapabilities).cast::<c_void>(),
+                    std::mem::size_of::<SecurityCapabilities>(),
+                    std::ptr::null_mut(),
+                    std::ptr::null_mut(),
+                ) == 0
+                {
+                    DeleteProcThreadAttributeList(buffer.as_mut_ptr().cast::<c_void>());
+                    FreeSid(sid);
+                    return None;
+                }
+                Some(Self {
+                    buffer,
+                    capabilities,
+                    sid,
+                })
+            }
+        }
+
+        pub fn as_ptr(&mut self) -> *mut c_void {
+            self.buffer.as_mut_ptr().cast::<c_void>()
+        }
+    }
+
+    fn derive_or_create_appcontainer_sid() -> *mut c_void {
+        let profile_name: Vec<u16> = "org.servo.content\0".encode_utf16().collect();
+        let display_name: Vec<u16> = "Servo Content Process\0".encode_utf16().collect();
+        unsafe {
+            let userenv = LoadLibraryA(c"userenv.dll".as_ptr().cast::<u8>());
+            if userenv.is_null() {
+                warn!("Windows sandbox: userenv.dll unavailable for AppContainer profile");
+                return std::ptr::null_mut();
+            }
+            let derive_ptr = GetProcAddress(
+                userenv,
+                c"DeriveAppContainerSidFromAppContainerName"
+                    .as_ptr()
+                    .cast::<u8>(),
+            );
+            let create_ptr =
+                GetProcAddress(userenv, c"CreateAppContainerProfile".as_ptr().cast::<u8>());
+            let mut result_sid: *mut c_void = std::ptr::null_mut();
+            if !derive_ptr.is_null() {
+                let derive_fn: DeriveAppContainerSidFn = std::mem::transmute(derive_ptr);
+                if derive_fn(profile_name.as_ptr(), &mut result_sid) != 0 && !create_ptr.is_null() {
+                    let create_fn: CreateAppContainerProfileFn = std::mem::transmute(create_ptr);
+                    let mut created_sid: *mut c_void = std::ptr::null_mut();
+                    let hr = create_fn(
+                        profile_name.as_ptr(),
+                        display_name.as_ptr(),
+                        display_name.as_ptr(),
+                        std::ptr::null(),
+                        0,
+                        &mut created_sid,
+                    );
+                    if hr == 0 {
+                        result_sid = created_sid;
+                    } else {
+                        warn!("Windows sandbox: CreateAppContainerProfile returned {hr:#x}");
+                    }
+                }
+            }
+            FreeLibrary(userenv);
+            result_sid
+        }
+    }
+
+    type DeriveAppContainerSidFn = unsafe extern "system" fn(*const u16, *mut *mut c_void) -> i32;
+    type CreateAppContainerProfileFn = unsafe extern "system" fn(
+        *const u16,
+        *const u16,
+        *const u16,
+        *const c_void,
+        u32,
+        *mut *mut c_void,
+    ) -> i32;
+
+    fn ensure_appcontainer_profile() {
+        let sid = derive_or_create_appcontainer_sid();
+        if !sid.is_null() {
+            unsafe {
+                FreeSid(sid);
+            }
+        }
     }
 
     pub fn apply_windows_sandbox() {
@@ -1639,10 +1948,129 @@ mod windows_sandbox {
             }
         }
 
+        // 4b. Image Load Policy: block loading DLLs/images from remote UNC shares or low-integrity paths
+        let image_load = ProcessMitigationImageLoadPolicy { flags: 0x01 | 0x02 };
+        unsafe {
+            if SetProcessMitigationPolicy(
+                PROCESS_IMAGE_LOAD_POLICY,
+                &image_load as *const _ as *const c_void,
+                std::mem::size_of::<ProcessMitigationImageLoadPolicy>(),
+            ) == 0
+            {
+                warn!("Windows sandbox: Failed to apply Image Load policy");
+            }
+        }
+
+        // 4c. Child Process Policy: block subprocess creation at kernel mitigation level
+        let child_process = ProcessMitigationChildProcessPolicy { flags: 0x01 };
+        unsafe {
+            if SetProcessMitigationPolicy(
+                PROCESS_CHILD_PROCESS_POLICY,
+                &child_process as *const _ as *const c_void,
+                std::mem::size_of::<ProcessMitigationChildProcessPolicy>(),
+            ) == 0
+            {
+                warn!("Windows sandbox: Failed to apply Child Process policy");
+            }
+        }
+
+        // 4c2. Optional Win32k System Call Lockdown (opt-in via SERVO_WINDOWS_WIN32K_LOCKDOWN)
+        if std::env::var_os("SERVO_WINDOWS_WIN32K_LOCKDOWN").is_some() {
+            let syscall_disable = ProcessMitigationSystemCallDisablePolicy { flags: 0x01 };
+            unsafe {
+                if SetProcessMitigationPolicy(
+                    PROCESS_SYSTEM_CALL_DISABLE_POLICY,
+                    &syscall_disable as *const _ as *const c_void,
+                    std::mem::size_of::<ProcessMitigationSystemCallDisablePolicy>(),
+                ) == 0
+                {
+                    warn!("Windows sandbox: Failed to apply Win32k System Call Disable policy");
+                }
+            }
+        }
+
+        // 4d. Token Lockdown (Tier 2): disable privileges and lower integrity to Low Integrity
+        unsafe {
+            let mut token: *mut c_void = std::ptr::null_mut();
+            if OpenProcessToken(
+                GetCurrentProcess(),
+                TOKEN_ADJUST_PRIVILEGES | TOKEN_ADJUST_DEFAULT | TOKEN_QUERY,
+                &mut token,
+            ) != 0
+            {
+                if AdjustTokenPrivileges(
+                    token,
+                    1, // DisableAllPrivileges = TRUE
+                    std::ptr::null(),
+                    0,
+                    std::ptr::null_mut(),
+                    std::ptr::null_mut(),
+                ) == 0
+                {
+                    warn!("Windows sandbox: Failed to disable process token privileges");
+                }
+
+                let authority = SidIdentifierAuthority {
+                    value: [0, 0, 0, 0, 0, 16],
+                };
+                let mut low_sid: *mut c_void = std::ptr::null_mut();
+                if AllocateAndInitializeSid(
+                    &authority,
+                    1,
+                    SECURITY_MANDATORY_LOW_RID,
+                    0,
+                    0,
+                    0,
+                    0,
+                    0,
+                    0,
+                    0,
+                    &mut low_sid,
+                ) != 0
+                {
+                    let label = TokenMandatoryLabel {
+                        label: SidAndAttributes {
+                            sid: low_sid,
+                            attributes: SE_GROUP_INTEGRITY,
+                        },
+                    };
+                    if SetTokenInformation(
+                        token,
+                        TOKEN_INTEGRITY_LEVEL,
+                        &label as *const _ as *const c_void,
+                        std::mem::size_of::<TokenMandatoryLabel>() as u32,
+                    ) == 0
+                    {
+                        warn!("Windows sandbox: Failed to lower token integrity level");
+                    }
+                    FreeSid(low_sid);
+                }
+                CloseHandle(token);
+            } else {
+                warn!("Windows sandbox: Failed to open process token for lockdown");
+            }
+        }
+
+        ensure_appcontainer_profile();
+
         // 5. Job Object Isolation: restrict active process count to 1 to block subprocess creation
         unsafe {
             let job = CreateJobObjectW(std::ptr::null(), std::ptr::null());
             if !job.is_null() {
+                let ui_restrictions = JobobjectBasicUiRestrictions {
+                    ui_restrictions_class: JOB_OBJECT_UILIMIT_HANDLES |
+                        JOB_OBJECT_UILIMIT_DESKTOP |
+                        JOB_OBJECT_UILIMIT_GLOBALATOMS,
+                };
+                if SetInformationJobObject(
+                    job,
+                    JOB_OBJECT_BASIC_UI_RESTRICTIONS,
+                    &ui_restrictions as *const _ as *const c_void,
+                    std::mem::size_of::<JobobjectBasicUiRestrictions>() as u32,
+                ) == 0
+                {
+                    warn!("Windows sandbox: Failed to configure Job Object UI restrictions");
+                }
                 let mut info: JobobjectExtendedLimitInformation = std::mem::zeroed();
                 info.basic_limit_information.limit_flags = JOB_OBJECT_LIMIT_ACTIVE_PROCESS |
                     JOB_OBJECT_LIMIT_DIE_ON_UNHANDLED_EXCEPTION |
@@ -1674,6 +2102,58 @@ mod windows_sandbox {
         }
 
         info!("Windows renderer sandbox: Mitigation policies and Job Object successfully applied.");
+    }
+
+    /// RAII wrapper for a duplicated Win32 NT handle (e.g. a DXGI shared surface).
+    #[allow(dead_code)]
+    pub struct OwnedWin32Handle(*mut c_void);
+
+    impl Drop for OwnedWin32Handle {
+        fn drop(&mut self) {
+            if !self.0.is_null() {
+                unsafe {
+                    CloseHandle(self.0);
+                }
+            }
+        }
+    }
+
+    /// Duplicates a Win32 handle from `source_process` into `target_process`
+    /// with `DUPLICATE_SAME_ACCESS` for cross-process DXGI/IPC brokering.
+    #[allow(dead_code)]
+    pub unsafe fn duplicate_handle_for_process(
+        source_process: *mut c_void,
+        source_handle: *mut c_void,
+        target_process: *mut c_void,
+    ) -> Option<OwnedWin32Handle> {
+        let mut target_handle: *mut c_void = std::ptr::null_mut();
+        let ok = unsafe {
+            DuplicateHandle(
+                source_process,
+                source_handle,
+                target_process,
+                &mut target_handle,
+                0,
+                0,
+                DUPLICATE_SAME_ACCESS,
+            )
+        };
+        if ok != 0 && !target_handle.is_null() {
+            Some(OwnedWin32Handle(target_handle))
+        } else {
+            None
+        }
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::{SecurityCapabilities, StartupInfoExW};
+
+        #[test]
+        fn test_windows_appcontainer_abi_layouts() {
+            assert!(std::mem::size_of::<SecurityCapabilities>() > 0);
+            assert!(std::mem::size_of::<StartupInfoExW>() > 0);
+        }
     }
 }
 

@@ -1332,6 +1332,14 @@ pub struct Metadata {
     pub redirected: bool,
     /// Detailed TLS metadata associated with the response, if any.
     pub tls_security_info: Option<TlsSecurityInfo>,
+    /// True if the response included `Origin-Agent-Cluster: ?1`.
+    pub origin_agent_cluster: bool,
+    /// True if the response included `Cross-Origin-Opener-Policy: same-origin`.
+    pub coop_same_origin: bool,
+    /// True if the response included `X-Content-Type-Options: nosniff`.
+    pub nosniff: bool,
+    /// True if the response included `Cross-Origin-Embedder-Policy: require-corp` or `credentialless`.
+    pub coep_require_corp: bool,
 }
 
 impl Metadata {
@@ -1349,7 +1357,17 @@ impl Metadata {
             timing: None,
             redirected: false,
             tls_security_info: None,
+            origin_agent_cluster: false,
+            coop_same_origin: false,
+            nosniff: false,
+            coep_require_corp: false,
         }
+    }
+
+    /// Returns `true` if both `Cross-Origin-Opener-Policy: same-origin` and
+    /// `Cross-Origin-Embedder-Policy: require-corp|credentialless` are set.
+    pub fn is_cross_origin_isolated(&self) -> bool {
+        self.coop_same_origin && self.coep_require_corp
     }
 
     /// Extract the parts of a Mime that we care about.

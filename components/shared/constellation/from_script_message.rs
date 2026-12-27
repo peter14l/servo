@@ -827,6 +827,8 @@ pub enum ScriptToConstellationMessage {
     /// aggregate lock count and notify the provider only when the count transitions from N to 0.
     /// <https://w3c.github.io/screen-wake-lock/#dfn-release-wake-lock>
     ReleaseWakeLock(WakeLockType),
+    /// Notify the constellation that a response requested `Origin-Agent-Cluster: ?1`.
+    SetOriginAgentCluster(ImmutableOrigin),
 }
 
 impl fmt::Debug for ScriptToConstellationMessage {

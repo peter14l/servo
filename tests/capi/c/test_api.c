@@ -2268,9 +2268,81 @@ int test_capi_preferences_and_ucm_handle_guards(void)
     return 0;
 }
 
+/* Covers handle-registry validation for `WebView`, `ServoBuilder`,
+ * `ServoRequestContext`, `ServoDictionaryValue`, `ServoListValue`, and
+ * `ServoValue`: rejects garbage handles and double-free attempts. */
+int test_capi_webview_and_builder_handle_guards(void)
+{
+    WebView* garbage_wv = (WebView*)(uintptr_t)0x1;
+    if (servo_webview_free(garbage_wv) != SERVO_ERROR_INVALID_ARGUMENT)
+        return 1;
+
+    ServoBuilder* garbage_builder = (ServoBuilder*)(uintptr_t)0x1;
+    if (servo_builder_free(garbage_builder) != SERVO_ERROR_INVALID_ARGUMENT)
+        return 1;
+    ServoBuilder* builder = servo_builder_create();
+    if (!builder)
+        return 1;
+    if (servo_builder_free(builder) != SERVO_ERROR_OK
+        || servo_builder_free(builder) != SERVO_ERROR_INVALID_ARGUMENT) {
+        return 1;
+    }
+
+    ServoRequestContext* garbage_ctx = (ServoRequestContext*)(uintptr_t)0x1;
+    if (servo_request_context_free(garbage_ctx) != SERVO_ERROR_INVALID_ARGUMENT)
+        return 1;
+    ServoRequestContext* ctx = servo_request_context_create();
+    if (!ctx)
+        return 1;
+    if (servo_request_context_free(ctx) != SERVO_ERROR_OK
+        || servo_request_context_free(ctx) != SERVO_ERROR_INVALID_ARGUMENT) {
+        return 1;
+    }
+
+    ServoDictionaryValue* dict = servo_dictionary_create();
+    ServoListValue* list = servo_list_create();
+    ServoValue* val = servo_value_create();
+    if (!dict || !list || !val) {
+        servo_dictionary_free(dict);
+        servo_list_free(list);
+        servo_value_free(val);
+        return 1;
+    }
+    if (servo_dictionary_free(dict) != SERVO_ERROR_OK
+        || servo_dictionary_free(dict) != SERVO_ERROR_INVALID_ARGUMENT) {
+        servo_list_free(list);
+        servo_value_free(val);
+        return 1;
+    }
+    if (servo_list_free(list) != SERVO_ERROR_OK
+        || servo_list_free(list) != SERVO_ERROR_INVALID_ARGUMENT) {
+        servo_value_free(val);
+        return 1;
+    }
+    if (servo_value_free(val) != SERVO_ERROR_OK
+        || servo_value_free(val) != SERVO_ERROR_INVALID_ARGUMENT) {
+        return 1;
+    }
+
+    return 0;
+}
+
+int test_capi_version_and_platform_contract(void)
+{
+    const char* ver = servo_capi_version();
+    if (!ver || ver[0] == '\0')
+        return 1;
+    if (servo_capi_get_version() != SERVO_CAPI_VERSION)
+        return 1;
+    const char* platform = servo_capi_platform_name();
+    if (!platform || platform[0] == '\0')
+        return 1;
+    return 0;
+}
+
 int test_capi_rapid_handle_churn(void)
 {
-    for (int i = 0; i < 100; i++) {
+    for (int i = 0; i < 1000; i++) {
         ServoOptions* opts = servo_options_create();
         ServoPreferences* prefs = servo_preferences_create();
         ServoRequestContext* ctx = servo_request_context_create();
@@ -2293,6 +2365,261 @@ int test_capi_rapid_handle_churn(void)
         servo_request_context_free(ctx);
         servo_preferences_free(prefs);
         servo_options_free(opts);
+    }
+    return 0;
+}
+
+int test_capi_site_data_and_value_invalid_args(void)
+{
+    ServoSiteDataManager* garbage_mgr = (ServoSiteDataManager*)(uintptr_t)0x1;
+    if (servo_site_data_manager_free(garbage_mgr) != SERVO_ERROR_INVALID_ARGUMENT)
+        return 1;
+    if (servo_site_data_manager_free(NULL) != SERVO_ERROR_NULL_ARGUMENT)
+        return 1;
+
+    ServoValue* garbage_val = (ServoValue*)(uintptr_t)0x1;
+    ServoDictionaryValue* garbage_dict = (ServoDictionaryValue*)(uintptr_t)0x1;
+    ServoListValue* garbage_list = (ServoListValue*)(uintptr_t)0x1;
+    if (servo_value_free(garbage_val) != SERVO_ERROR_INVALID_ARGUMENT
+        || servo_dictionary_free(garbage_dict) != SERVO_ERROR_INVALID_ARGUMENT
+        || servo_list_free(garbage_list) != SERVO_ERROR_INVALID_ARGUMENT) {
+        return 1;
+    }
+
+    return 0;
+}
+
+int test_capi_error_enum_and_struct_sizes(void)
+{
+    if (SERVO_ERROR_OK != 0)
+        return 1;
+    if (SERVO_ERROR_NULL_ARGUMENT >= 0 || SERVO_ERROR_INVALID_UTF8 >= 0
+        || SERVO_ERROR_INVALID_STATE >= 0 || SERVO_ERROR_INVALID_ARGUMENT >= 0
+        || SERVO_ERROR_WRONG_THREAD >= 0) {
+        return 1;
+    }
+    if (sizeof(ServoProxyConfig) == 0 || sizeof(ServoCookieFilter) == 0
+        || sizeof(ServoWebViewDelegate) == 0) {
+        return 1;
+    }
+    return 0;
+}
+
+int test_capi_ucm_null_and_garbage_args(void)
+{
+    ServoUserContentManager* garbage_ucm = (ServoUserContentManager*)(uintptr_t)0x1;
+    ServoUserScript* garbage_script = (ServoUserScript*)(uintptr_t)0x1;
+
+    if (servo_user_content_manager_add_script(NULL, NULL) != SERVO_ERROR_NULL_ARGUMENT
+        || servo_user_content_manager_add_script(garbage_ucm, NULL) != SERVO_ERROR_NULL_ARGUMENT
+        || servo_user_content_manager_add_script(NULL, garbage_script) != SERVO_ERROR_NULL_ARGUMENT
+        || servo_user_content_manager_add_script(garbage_ucm, garbage_script)
+            != SERVO_ERROR_INVALID_ARGUMENT) {
+        return 1;
+    }
+
+    if (servo_user_content_manager_free(NULL) != SERVO_ERROR_NULL_ARGUMENT
+        || servo_user_content_manager_free(garbage_ucm) != SERVO_ERROR_INVALID_ARGUMENT) {
+        return 1;
+    }
+
+    return 0;
+}
+
+int test_capi_null_free_table(void)
+{
+    if (servo_options_free(NULL) != SERVO_ERROR_NULL_ARGUMENT
+        || servo_preferences_free(NULL) != SERVO_ERROR_NULL_ARGUMENT
+        || servo_request_context_free(NULL) != SERVO_ERROR_NULL_ARGUMENT
+        || servo_dictionary_free(NULL) != SERVO_ERROR_NULL_ARGUMENT
+        || servo_list_free(NULL) != SERVO_ERROR_NULL_ARGUMENT
+        || servo_value_free(NULL) != SERVO_ERROR_NULL_ARGUMENT) {
+        return 1;
+    }
+    return 0;
+}
+
+int test_capi_options_string_and_prefs_invalid_args(void)
+{
+    ServoOptions* garbage_opts = (ServoOptions*)(uintptr_t)0x1;
+    ServoPreferences* garbage_prefs = (ServoPreferences*)(uintptr_t)0x1;
+
+    if (servo_options_set_certificate_path(NULL, "/tmp/cert.pem") != SERVO_ERROR_NULL_ARGUMENT
+        || servo_options_set_shaders_path(NULL, "/tmp/shaders") != SERVO_ERROR_NULL_ARGUMENT
+        || servo_options_set_config_dir(NULL, "/tmp/cfg") != SERVO_ERROR_NULL_ARGUMENT
+        || servo_options_set_certificate_path(garbage_opts, "/tmp/cert.pem")
+            != SERVO_ERROR_INVALID_ARGUMENT
+        || servo_options_set_shaders_path(garbage_opts, "/tmp/shaders")
+            != SERVO_ERROR_INVALID_ARGUMENT
+        || servo_options_set_config_dir(garbage_opts, "/tmp/cfg") != SERVO_ERROR_INVALID_ARGUMENT) {
+        return 1;
+    }
+
+    if (servo_preferences_set_bool(NULL, "dom.test", true) != SERVO_ERROR_NULL_ARGUMENT
+        || servo_preferences_set_i64(NULL, "dom.test", 1) != SERVO_ERROR_NULL_ARGUMENT
+        || servo_preferences_set_u64(NULL, "dom.test", 1) != SERVO_ERROR_NULL_ARGUMENT
+        || servo_preferences_set_bool(garbage_prefs, "dom.test", true)
+            != SERVO_ERROR_INVALID_ARGUMENT
+        || servo_preferences_set_i64(garbage_prefs, "dom.test", 1) != SERVO_ERROR_INVALID_ARGUMENT
+        || servo_preferences_set_u64(garbage_prefs, "dom.test", 1)
+            != SERVO_ERROR_INVALID_ARGUMENT) {
+        return 1;
+    }
+    return 0;
+}
+
+int test_capi_sandbox_query_and_disable_contract(void)
+{
+    ServoOptions* opts = servo_options_create();
+    if (!opts)
+        return 1;
+    (void)servo_capi_is_sandboxing_supported();
+    if (servo_options_set_sandbox(opts, false) != SERVO_ERROR_OK) {
+        servo_options_free(opts);
+        return 1;
+    }
+    servo_options_free(opts);
+    return 0;
+}
+
+int test_capi_error_codes_unique(void)
+{
+    int codes[] = {
+        SERVO_ERROR_OK,
+        SERVO_ERROR_NULL_ARGUMENT,
+        SERVO_ERROR_INVALID_UTF8,
+        SERVO_ERROR_INVALID_STATE,
+        SERVO_ERROR_INVALID_ARGUMENT,
+        SERVO_ERROR_WRONG_THREAD,
+    };
+    size_t n = sizeof(codes) / sizeof(codes[0]);
+    for (size_t i = 0; i < n; i++) {
+        for (size_t j = i + 1; j < n; j++) {
+            if (codes[i] == codes[j])
+                return 1;
+        }
+    }
+    return 0;
+}
+
+int test_capi_value_roundtrip_and_type_guards(void)
+{
+    ServoValue* garbage_val = (ServoValue*)(uintptr_t)0x1;
+    if (servo_value_set_int(NULL, 1) != SERVO_ERROR_NULL_ARGUMENT
+        || servo_value_set_bool(NULL, true) != SERVO_ERROR_NULL_ARGUMENT
+        || servo_value_set_double(NULL, 1.5) != SERVO_ERROR_NULL_ARGUMENT
+        || servo_value_set_string(NULL, "x") != SERVO_ERROR_NULL_ARGUMENT
+        || servo_value_set_int(garbage_val, 1) != SERVO_ERROR_INVALID_ARGUMENT
+        || servo_value_set_bool(garbage_val, true) != SERVO_ERROR_INVALID_ARGUMENT
+        || servo_value_set_double(garbage_val, 1.5) != SERVO_ERROR_INVALID_ARGUMENT
+        || servo_value_set_string(garbage_val, "x") != SERVO_ERROR_INVALID_ARGUMENT) {
+        return 1;
+    }
+
+    ServoValue* val = servo_value_create();
+    if (!val)
+        return 1;
+    if (servo_value_set_double(val, 3.25) != SERVO_ERROR_OK
+        || servo_value_set_bool(val, true) != SERVO_ERROR_OK
+        || servo_value_set_int(val, 42) != SERVO_ERROR_OK
+        || servo_value_set_string(val, "ok") != SERVO_ERROR_OK) {
+        servo_value_free(val);
+        return 1;
+    }
+    servo_value_free(val);
+    return 0;
+}
+
+int test_capi_dict_and_list_null_garbage_guards(void)
+{
+    ServoDictionaryValue* garbage_dict = (ServoDictionaryValue*)(uintptr_t)0x1;
+    ServoListValue* garbage_list = (ServoListValue*)(uintptr_t)0x1;
+    ServoValue* garbage_val = (ServoValue*)(uintptr_t)0x1;
+
+    if (servo_dictionary_set_key(NULL, "k", NULL) != SERVO_ERROR_NULL_ARGUMENT
+        || servo_dictionary_set_key(garbage_dict, "k", garbage_val) != SERVO_ERROR_INVALID_ARGUMENT
+        || servo_list_set_value(NULL, 0, NULL) != SERVO_ERROR_NULL_ARGUMENT
+        || servo_list_set_value(garbage_list, 0, garbage_val) != SERVO_ERROR_INVALID_ARGUMENT) {
+        return 1;
+    }
+    size_t list_sz = 0;
+    if (servo_list_get_size(NULL, &list_sz) != SERVO_ERROR_NULL_ARGUMENT
+        || servo_list_get_size(garbage_list, &list_sz) != SERVO_ERROR_INVALID_ARGUMENT) {
+        return 1;
+    }
+    return 0;
+}
+
+int test_capi_builder_and_context_invalid_args(void)
+{
+    ServoRequestContext* garbage_ctx = (ServoRequestContext*)(uintptr_t)0x1;
+    if (servo_request_context_set_cache_path(NULL, "/tmp") != SERVO_ERROR_NULL_ARGUMENT
+        || servo_request_context_set_cookie_path(NULL, "/tmp") != SERVO_ERROR_NULL_ARGUMENT
+        || servo_request_context_set_accept_language(NULL, "en-US") != SERVO_ERROR_NULL_ARGUMENT
+        || servo_request_context_set_cache_path(garbage_ctx, "/tmp")
+            != SERVO_ERROR_INVALID_ARGUMENT
+        || servo_request_context_set_cookie_path(garbage_ctx, "/tmp")
+            != SERVO_ERROR_INVALID_ARGUMENT
+        || servo_request_context_set_accept_language(garbage_ctx, "en-US")
+            != SERVO_ERROR_INVALID_ARGUMENT) {
+        return 1;
+    }
+    return 0;
+}
+
+int test_capi_webview_builder_null_and_garbage_args(void)
+{
+    ServoWebViewBuilder* garbage_builder = (ServoWebViewBuilder*)(uintptr_t)0x1;
+
+    if (servo_webview_builder_set_url(NULL, "https://example.com") != SERVO_ERROR_NULL_ARGUMENT
+        || servo_webview_builder_set_hidpi_scale_factor(NULL, 1.0f) != SERVO_ERROR_NULL_ARGUMENT
+        || servo_webview_builder_set_private_browsing(NULL, true) != SERVO_ERROR_NULL_ARGUMENT
+        || servo_webview_builder_free(NULL) != SERVO_ERROR_NULL_ARGUMENT
+        || servo_webview_builder_set_url(garbage_builder, "https://example.com")
+            != SERVO_ERROR_INVALID_ARGUMENT
+        || servo_webview_builder_set_hidpi_scale_factor(garbage_builder, 1.0f)
+            != SERVO_ERROR_INVALID_ARGUMENT
+        || servo_webview_builder_set_private_browsing(garbage_builder, true)
+            != SERVO_ERROR_INVALID_ARGUMENT
+        || servo_webview_builder_free(garbage_builder) != SERVO_ERROR_INVALID_ARGUMENT) {
+        return 1;
+    }
+
+    if (servo_webview_builder_build(NULL) != NULL
+        || servo_webview_builder_build(garbage_builder) != NULL) {
+        return 1;
+    }
+
+    return 0;
+}
+
+int test_capi_soak_handle_lifecycle(void)
+{
+    for (int i = 0; i < 2000; i++) {
+        ServoDictionaryValue* dict = servo_dictionary_create();
+        ServoListValue* list = servo_list_create();
+        ServoValue* v_int = servo_value_create();
+        ServoValue* v_str = servo_value_create();
+        ServoValue* v_bool = servo_value_create();
+        if (!dict || !list || !v_int || !v_str || !v_bool) {
+            servo_dictionary_free(dict);
+            servo_list_free(list);
+            servo_value_free(v_int);
+            servo_value_free(v_str);
+            servo_value_free(v_bool);
+            return 1;
+        }
+        servo_value_set_int(v_int, i);
+        servo_value_set_string(v_str, "servo-soak");
+        servo_value_set_bool(v_bool, (i % 2) == 0);
+        servo_dictionary_set_key(dict, "iter", v_int);
+        servo_dictionary_set_key(dict, "tag", v_str);
+        servo_list_set_value(list, 0, v_bool);
+        servo_dictionary_free(dict);
+        servo_list_free(list);
+        servo_value_free(v_int);
+        servo_value_free(v_str);
+        servo_value_free(v_bool);
     }
     return 0;
 }
@@ -3512,7 +3839,21 @@ int run_c_api_tests(void)
     RUN_TEST(test_options_handle_validation);
     RUN_TEST(test_capi_bool_options_invalid_arg_table);
     RUN_TEST(test_capi_preferences_and_ucm_handle_guards);
+    RUN_TEST(test_capi_webview_and_builder_handle_guards);
+    RUN_TEST(test_capi_version_and_platform_contract);
     RUN_TEST(test_capi_rapid_handle_churn);
+    RUN_TEST(test_capi_site_data_and_value_invalid_args);
+    RUN_TEST(test_capi_error_enum_and_struct_sizes);
+    RUN_TEST(test_capi_ucm_null_and_garbage_args);
+    RUN_TEST(test_capi_null_free_table);
+    RUN_TEST(test_capi_options_string_and_prefs_invalid_args);
+    RUN_TEST(test_capi_sandbox_query_and_disable_contract);
+    RUN_TEST(test_capi_error_codes_unique);
+    RUN_TEST(test_capi_value_roundtrip_and_type_guards);
+    RUN_TEST(test_capi_dict_and_list_null_garbage_guards);
+    RUN_TEST(test_capi_builder_and_context_invalid_args);
+    RUN_TEST(test_capi_webview_builder_null_and_garbage_args);
+    RUN_TEST(test_capi_soak_handle_lifecycle);
     RUN_TEST(test_options_sandbox_secure_default);
     RUN_TEST(test_proxy_config_struct_size_validation);
     RUN_TEST(test_cookie_filter_struct_size_validation);

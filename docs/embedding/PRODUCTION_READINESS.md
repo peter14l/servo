@@ -281,3 +281,27 @@ None of these changes alters the public ABI.
   monitor, panics) and FFI hardening.
 - [`IOS_PORT_SPIKE.md`](IOS_PORT_SPIKE.md) — the deliberate iOS feasibility
   decision (§9 item 4).
+
+---
+
+## Incremental Hardening Status (`prod-hardening-batch-3-4`)
+
+The following bounded hardening slices have landed on this branch (see
+[`PRODUCTION_PLAN_BLINK_CLASS.md`](PRODUCTION_PLAN_BLINK_CLASS.md)):
+- **Windows Sandbox**: Job Object UI/process restrictions, `ProcessImageLoadPolicy`,
+  `ProcessChildProcessPolicy`, optional `ProcessSystemCallDisablePolicy`
+  (`SERVO_WINDOWS_WIN32K_LOCKDOWN`), Tier 2 token privilege-disable + Low
+  Integrity SID lockdown, `ensure_appcontainer_profile()` (`org.servo.content`),
+  `AppContainerLaunchAttributes`, `StartupInfoExW`, and `duplicate_handle_for_process`
+  (`components/servo/servo.rs`).
+- **Site & Header Isolation**: `Origin-Agent-Cluster: ?1` and
+  `Cross-Origin-Opener-Policy: same-origin` wired through `Response`/`Metadata`
+  and `ScriptThread` to `Constellation` (`origin_agent_clustered_origins`), plus
+  `X-Content-Type-Options: nosniff` MIME helpers and fuzz targets.
+- **C API & Mobile Packaging**: `handle_registry` coverage across core handles,
+  soak/invalid-arg/ABI contract tests in `tests/capi/c/test_api.c`, Android AAR
+  `consumer-rules.pro`, and `.github/workflows/ios-spike.yml`.
+
+Full Blink/WebKit/CEF parity (complete WPT conformance, brokered AppContainer
+child launch, OOPIF display-list/hit-testing, a full iOS port, 24h soak gates,
+and `servo-capi` 1.0 ABI stabilization) remains a multi-phase effort.

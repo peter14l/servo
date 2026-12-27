@@ -527,6 +527,8 @@ pub(crate) mod handle_registry {
         UserScript,
         /// A `ServoUserStyleSheet` handle.
         UserStyleSheet,
+        /// A `WebView` handle.
+        WebView,
     }
 
     fn live_handles() -> &'static Mutex<HashSet<(usize, HandleKind)>> {

@@ -134,6 +134,14 @@ pub struct Response {
     /// <https://fetch.spec.whatwg.org/#response-request-includes-credentials>
     /// A response has an associated request-includes-credentials, which is initially true.
     pub request_includes_credentials: bool,
+    /// True if the response included `Origin-Agent-Cluster: ?1`.
+    pub origin_agent_cluster: bool,
+    /// True if the response included `Cross-Origin-Opener-Policy: same-origin`.
+    pub coop_same_origin: bool,
+    /// True if the response included `X-Content-Type-Options: nosniff`.
+    pub nosniff: bool,
+    /// True if the response included `Cross-Origin-Embedder-Policy: require-corp` or `credentialless`.
+    pub coep_require_corp: bool,
 }
 
 impl Response {
@@ -159,6 +167,10 @@ impl Response {
             range_requested: false,
             request_includes_credentials: true,
             redirect_taint: Default::default(),
+            origin_agent_cluster: false,
+            coop_same_origin: false,
+            nosniff: false,
+            coep_require_corp: false,
         }
     }
 
@@ -193,6 +205,10 @@ impl Response {
             range_requested: false,
             request_includes_credentials: true,
             redirect_taint: Default::default(),
+            origin_agent_cluster: false,
+            coop_same_origin: false,
+            nosniff: false,
+            coep_require_corp: false,
         }
     }
 
@@ -344,6 +360,10 @@ impl Response {
             metadata
                 .tls_security_info
                 .clone_from(&response.tls_security_info);
+            metadata.origin_agent_cluster = response.origin_agent_cluster;
+            metadata.coop_same_origin = response.coop_same_origin;
+            metadata.nosniff = response.nosniff;
+            metadata.coep_require_corp = response.coep_require_corp;
             metadata
         }
 

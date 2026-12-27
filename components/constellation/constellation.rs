@@ -361,6 +361,9 @@ pub struct Constellation<STF, SWF> {
     /// Bookkeeping data for all webviews in the constellation.
     webviews: FxHashMap<WebViewId, ConstellationWebView>,
 
+    /// Origins that requested `Origin-Agent-Cluster: ?1` isolation.
+    origin_agent_clustered_origins: HashSet<ImmutableOrigin>,
+
     /// Channels for the constellation to send messages to the public
     /// resource-related threads. There are two groups of resource threads: one
     /// for public browsing, and one for private browsing.
@@ -686,6 +689,7 @@ where
                     constellation_to_embedder_proxy: state.constellation_to_embedder_proxy,
                     paint_proxy: state.paint_proxy,
                     webviews: Default::default(),
+                    origin_agent_clustered_origins: Default::default(),
                     devtools_sender: state.devtools_sender,
                     script_to_devtools_callback: Default::default(),
                     #[cfg(feature = "bluetooth")]
@@ -914,6 +918,19 @@ where
             .upgrade()
     }
 
+    /// Returns `true` when a child pipeline's `EventLoop` differs from its parent
+    /// pipeline's `EventLoop` (i.e. an out-of-process / isolated iframe).
+    #[allow(dead_code)]
+    fn is_cross_process_iframe(
+        &self,
+        parent_pipeline_id: Option<PipelineId>,
+        child_event_loop: &Rc<EventLoop>,
+    ) -> bool {
+        parent_pipeline_id
+            .and_then(|id| self.pipelines.get(&id))
+            .is_some_and(|parent| !Rc::ptr_eq(&parent.event_loop, child_event_loop))
+    }
+
     fn get_or_create_event_loop_for_new_pipeline(
         &mut self,
         webview_id: WebViewId,
@@ -921,16 +938,15 @@ where
         load_data: &LoadData,
         is_private: bool,
     ) -> Result<Rc<EventLoop>, SendError> {
-        let registered_domain_name = if load_data
-            .creation_sandboxing_flag_set
-            .contains(SandboxingFlagSet::SANDBOXED_ORIGIN_BROWSING_CONTEXT_FLAG)
-        {
-            None
-        } else if opts::get().origin_isolation {
-            load_data.url.host().map(|h| h.to_owned())
-        } else {
-            registered_domain_name(&load_data.url)
-        };
+        let registered_domain_name = isolation_host_for_url(
+            &load_data.url,
+            load_data
+                .creation_sandboxing_flag_set
+                .contains(SandboxingFlagSet::SANDBOXED_ORIGIN_BROWSING_CONTEXT_FLAG),
+            opts::get().origin_isolation,
+            self.origin_agent_clustered_origins
+                .contains(&load_data.url.origin()),
+        );
 
         if let Some(event_loop) = self.get_event_loop_for_new_pipeline(
             load_data,
@@ -2020,6 +2036,9 @@ where
                         warn!("Failed to release screen wake lock: {e}");
                     }
                 },
+            },
+            ScriptToConstellationMessage::SetOriginAgentCluster(origin) => {
+                self.origin_agent_clustered_origins.insert(origin);
             },
         }
     }
@@ -6404,5 +6423,70 @@ where
                 })
             })
             .clone()
+    }
+}
+
+fn isolation_host_for_url(
+    url: &ServoUrl,
+    sandboxed_origin: bool,
+    origin_isolation: bool,
+    origin_agent_clustered: bool,
+) -> Option<Host> {
+    if sandboxed_origin {
+        None
+    } else if origin_isolation || origin_agent_clustered {
+        url.host().map(|h| h.to_owned())
+    } else {
+        registered_domain_name(url)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use servo_url::ServoUrl;
+
+    use super::isolation_host_for_url;
+
+    #[test]
+    fn test_isolation_host_for_url() {
+        let a = ServoUrl::parse("https://a.example.com/page").unwrap();
+        let b = ServoUrl::parse("https://b.example.com/page").unwrap();
+
+        assert_eq!(isolation_host_for_url(&a, true, false, false), None);
+        assert_eq!(isolation_host_for_url(&a, true, true, true), None);
+
+        // Site-keyed by default: subdomains share eTLD+1 host.
+        assert_eq!(
+            isolation_host_for_url(&a, false, false, false),
+            isolation_host_for_url(&b, false, false, false)
+        );
+
+        // Origin-Agent-Cluster: ?1 isolates subdomains into distinct hosts.
+        assert_ne!(
+            isolation_host_for_url(&a, false, false, true),
+            isolation_host_for_url(&b, false, false, true)
+        );
+
+        // Global origin_isolation isolates subdomains into distinct hosts.
+        assert_ne!(
+            isolation_host_for_url(&a, false, true, false),
+            isolation_host_for_url(&b, false, true, false)
+        );
+    }
+
+    #[test]
+    fn test_cross_origin_iframe_isolation_hosts() {
+        let parent = ServoUrl::parse("https://app.example.com/").unwrap();
+        let same_origin_frame = ServoUrl::parse("https://app.example.com/widget").unwrap();
+        let cross_origin_frame = ServoUrl::parse("https://ads.example.com/frame").unwrap();
+
+        assert_eq!(
+            isolation_host_for_url(&parent, false, true, false),
+            isolation_host_for_url(&same_origin_frame, false, true, false)
+        );
+        assert_ne!(
+            isolation_host_for_url(&parent, false, true, false),
+            isolation_host_for_url(&cross_origin_frame, false, true, false)
+        );
     }
 }

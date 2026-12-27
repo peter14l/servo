@@ -3261,7 +3261,7 @@ fn set_requests_referrer_policy_on_redirect(request: &mut Request, response: &Re
 ///
 /// Returns `true` when the header is present with a structured boolean value of `?1`
 /// (ignoring optional parameters), and `false` otherwise.
-/// <https://html.spec.whatwg.org/multipage/browsers.html#initialise-the-origin-agent-cluster-map>
+/// <https://html.spec.whatwg.org/multipage/#initialise-the-origin-agent-cluster-map>
 pub fn parse_origin_agent_cluster_header(headers: &http::HeaderMap) -> bool {
     let Some(value) = headers.get("origin-agent-cluster") else {
         return false;

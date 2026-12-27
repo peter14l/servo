@@ -3391,3 +3391,41 @@ pub fn is_corp_blocked(
         _ => is_coep_require_corp && !same_origin,
     }
 }
+
+/// Returns `true` if `Permissions-Policy` explicitly disables `feature` via `<feature>=()`.
+pub fn parse_permissions_policy_feature_disabled(headers: &http::HeaderMap, feature: &str) -> bool {
+    let Some(value) = headers.get("permissions-policy") else {
+        return false;
+    };
+    let Ok(raw) = value.to_str() else {
+        return false;
+    };
+    raw.split(',').any(|directive| {
+        let Some((name, allowlist)) = directive.split_once('=') else {
+            return false;
+        };
+        name.trim().eq_ignore_ascii_case(feature) && allowlist.trim() == "()"
+    })
+}
+
+/// Parses `Clear-Site-Data` header directives into `(cache, cookies, storage)`.
+/// <https://w3c.github.io/webappsec-clear-site-data/#header>
+pub fn parse_clear_site_data_types(headers: &http::HeaderMap) -> (bool, bool, bool) {
+    let Some(value) = headers.get("clear-site-data") else {
+        return (false, false, false);
+    };
+    let Ok(raw) = value.to_str() else {
+        return (false, false, false);
+    };
+    let (mut cache, mut cookies, mut storage) = (false, false, false);
+    for item in raw.split(',').map(str::trim) {
+        match item {
+            "\"*\"" => return (true, true, true),
+            "\"cache\"" => cache = true,
+            "\"cookies\"" => cookies = true,
+            "\"storage\"" => storage = true,
+            _ => {},
+        }
+    }
+    (cache, cookies, storage)
+}

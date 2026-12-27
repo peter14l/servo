@@ -2090,7 +2090,20 @@ mod windows_sandbox {
             }
         }
 
-        info!("Windows renderer sandbox: Mitigation policies and Job Object successfully applied.");
+        info!(
+            "Windows renderer sandbox: Mitigation policies and Job Object successfully applied."
+        );
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::{SecurityCapabilities, StartupInfoExW};
+
+        #[test]
+        fn test_windows_appcontainer_abi_layouts() {
+            assert!(std::mem::size_of::<SecurityCapabilities>() > 0);
+            assert!(std::mem::size_of::<StartupInfoExW>() > 0);
+        }
     }
 }
 

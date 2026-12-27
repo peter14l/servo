@@ -2567,6 +2567,32 @@ int test_capi_builder_and_context_invalid_args(void)
     return 0;
 }
 
+int test_capi_webview_builder_null_and_garbage_args(void)
+{
+    ServoWebViewBuilder* garbage_builder = (ServoWebViewBuilder*)(uintptr_t)0x1;
+
+    if (servo_webview_builder_set_url(NULL, "https://example.com") != SERVO_ERROR_NULL_ARGUMENT
+        || servo_webview_builder_set_hidpi_scale_factor(NULL, 1.0f) != SERVO_ERROR_NULL_ARGUMENT
+        || servo_webview_builder_set_private_browsing(NULL, true) != SERVO_ERROR_NULL_ARGUMENT
+        || servo_webview_builder_free(NULL) != SERVO_ERROR_NULL_ARGUMENT
+        || servo_webview_builder_set_url(garbage_builder, "https://example.com")
+            != SERVO_ERROR_INVALID_ARGUMENT
+        || servo_webview_builder_set_hidpi_scale_factor(garbage_builder, 1.0f)
+            != SERVO_ERROR_INVALID_ARGUMENT
+        || servo_webview_builder_set_private_browsing(garbage_builder, true)
+            != SERVO_ERROR_INVALID_ARGUMENT
+        || servo_webview_builder_free(garbage_builder) != SERVO_ERROR_INVALID_ARGUMENT) {
+        return 1;
+    }
+
+    if (servo_webview_builder_build(NULL) != NULL
+        || servo_webview_builder_build(garbage_builder) != NULL) {
+        return 1;
+    }
+
+    return 0;
+}
+
 int test_capi_soak_handle_lifecycle(void)
 {
     for (int i = 0; i < 2000; i++) {
@@ -3826,6 +3852,7 @@ int run_c_api_tests(void)
     RUN_TEST(test_capi_value_roundtrip_and_type_guards);
     RUN_TEST(test_capi_dict_and_list_null_garbage_guards);
     RUN_TEST(test_capi_builder_and_context_invalid_args);
+    RUN_TEST(test_capi_webview_builder_null_and_garbage_args);
     RUN_TEST(test_capi_soak_handle_lifecycle);
     RUN_TEST(test_options_sandbox_secure_default);
     RUN_TEST(test_proxy_config_struct_size_validation);

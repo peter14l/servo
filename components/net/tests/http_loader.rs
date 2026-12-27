@@ -2350,6 +2350,41 @@ fn test_is_corp_blocked() {
 }
 
 #[test]
+fn test_parse_permissions_policy_and_clear_site_data() {
+    use net::http_loader::{
+        parse_clear_site_data_types, parse_permissions_policy_feature_disabled,
+    };
+
+    let mut headers = http::HeaderMap::new();
+    assert!(!parse_permissions_policy_feature_disabled(
+        &headers,
+        "geolocation"
+    ));
+    assert_eq!(parse_clear_site_data_types(&headers), (false, false, false));
+
+    headers.insert(
+        "permissions-policy",
+        HeaderValue::from_static("geolocation=(), camera=(self)"),
+    );
+    assert!(parse_permissions_policy_feature_disabled(
+        &headers,
+        "geolocation"
+    ));
+    assert!(!parse_permissions_policy_feature_disabled(
+        &headers, "camera"
+    ));
+
+    headers.insert(
+        "clear-site-data",
+        HeaderValue::from_static("\"cache\", \"cookies\""),
+    );
+    assert_eq!(parse_clear_site_data_types(&headers), (true, true, false));
+
+    headers.insert("clear-site-data", HeaderValue::from_static("\"*\""));
+    assert_eq!(parse_clear_site_data_types(&headers), (true, true, true));
+}
+
+#[test]
 fn test_parse_corp_and_coep_headers() {
     use net::http_loader::{parse_coep_require_corp, parse_corp_header};
     use net_traits::{FetchMetadata, ResourceFetchTiming, ResourceTimingType};

@@ -1525,6 +1525,11 @@ mod windows_sandbox {
     }
 
     #[repr(C)]
+    struct ProcessMitigationChildProcessPolicy {
+        flags: u32,
+    }
+
+    #[repr(C)]
     struct JobobjectBasicUiRestrictions {
         ui_restrictions_class: u32,
     }
@@ -1567,6 +1572,7 @@ mod windows_sandbox {
     const PROCESS_STRICT_HANDLE_CHECK_POLICY: i32 = 3;
     const PROCESS_EXTENSION_POINT_DISABLE_POLICY: i32 = 6;
     const PROCESS_IMAGE_LOAD_POLICY: i32 = 10;
+    const PROCESS_CHILD_PROCESS_POLICY: i32 = 14;
     const JOB_OBJECT_LIMIT_ACTIVE_PROCESS: u32 = 0x00000008;
     const JOB_OBJECT_LIMIT_DIE_ON_UNHANDLED_EXCEPTION: u32 = 0x00000400;
     const JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE: u32 = 0x00002000;
@@ -1664,6 +1670,19 @@ mod windows_sandbox {
             ) == 0
             {
                 warn!("Windows sandbox: Failed to apply Image Load policy");
+            }
+        }
+
+        // 4c. Child Process Policy: block subprocess creation at kernel mitigation level
+        let child_process = ProcessMitigationChildProcessPolicy { flags: 0x01 };
+        unsafe {
+            if SetProcessMitigationPolicy(
+                PROCESS_CHILD_PROCESS_POLICY,
+                &child_process as *const _ as *const c_void,
+                std::mem::size_of::<ProcessMitigationChildProcessPolicy>(),
+            ) == 0
+            {
+                warn!("Windows sandbox: Failed to apply Child Process policy");
             }
         }
 

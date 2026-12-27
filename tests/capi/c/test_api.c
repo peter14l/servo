@@ -2276,6 +2276,16 @@ int test_capi_webview_and_builder_handle_guards(void)
     WebView* garbage_wv = (WebView*)(uintptr_t)0x1;
     if (servo_webview_free(garbage_wv) != SERVO_ERROR_INVALID_ARGUMENT)
         return 1;
+    if (servo_webview_load(garbage_wv, "https://example.com") != SERVO_ERROR_INVALID_ARGUMENT
+        || servo_webview_paint(garbage_wv) != SERVO_ERROR_INVALID_ARGUMENT
+        || servo_webview_present(garbage_wv) != SERVO_ERROR_INVALID_ARGUMENT
+        || servo_webview_reload(garbage_wv) != SERVO_ERROR_INVALID_ARGUMENT
+        || servo_webview_stop(garbage_wv) != SERVO_ERROR_INVALID_ARGUMENT
+        || servo_webview_resize(garbage_wv, 800, 600) != SERVO_ERROR_INVALID_ARGUMENT
+        || servo_webview_show(garbage_wv) != SERVO_ERROR_INVALID_ARGUMENT
+        || servo_webview_hide(garbage_wv) != SERVO_ERROR_INVALID_ARGUMENT) {
+        return 1;
+    }
 
     ServoBuilder* garbage_builder = (ServoBuilder*)(uintptr_t)0x1;
     if (servo_builder_free(garbage_builder) != SERVO_ERROR_INVALID_ARGUMENT)

@@ -2162,3 +2162,26 @@ fn test_stale_while_revalidate_serves_cached_and_revalidates_in_background() {
 
     let _ = server.close();
 }
+
+#[test]
+fn test_parse_origin_agent_cluster_header() {
+    use net::http_loader::parse_origin_agent_cluster_header;
+
+    let mut headers = http::HeaderMap::new();
+    assert!(!parse_origin_agent_cluster_header(&headers));
+
+    headers.insert("origin-agent-cluster", HeaderValue::from_static("?1"));
+    assert!(parse_origin_agent_cluster_header(&headers));
+
+    headers.insert(
+        "origin-agent-cluster",
+        HeaderValue::from_static("?1; foo=bar"),
+    );
+    assert!(parse_origin_agent_cluster_header(&headers));
+
+    headers.insert("origin-agent-cluster", HeaderValue::from_static("?0"));
+    assert!(!parse_origin_agent_cluster_header(&headers));
+
+    headers.insert("origin-agent-cluster", HeaderValue::from_static("true"));
+    assert!(!parse_origin_agent_cluster_header(&headers));
+}

@@ -1530,6 +1530,11 @@ mod windows_sandbox {
     }
 
     #[repr(C)]
+    struct ProcessMitigationSystemCallDisablePolicy {
+        flags: u32,
+    }
+
+    #[repr(C)]
     struct JobobjectBasicUiRestrictions {
         ui_restrictions_class: u32,
     }
@@ -1586,6 +1591,7 @@ mod windows_sandbox {
     const PROCESS_DEP_POLICY: i32 = 0;
     const PROCESS_ASLR_POLICY: i32 = 1;
     const PROCESS_STRICT_HANDLE_CHECK_POLICY: i32 = 3;
+    const PROCESS_SYSTEM_CALL_DISABLE_POLICY: i32 = 4;
     const PROCESS_EXTENSION_POINT_DISABLE_POLICY: i32 = 6;
     const PROCESS_IMAGE_LOAD_POLICY: i32 = 10;
     const PROCESS_CHILD_PROCESS_POLICY: i32 = 14;
@@ -1797,6 +1803,21 @@ mod windows_sandbox {
             ) == 0
             {
                 warn!("Windows sandbox: Failed to apply Child Process policy");
+            }
+        }
+
+        // 4c2. Optional Win32k System Call Lockdown (opt-in via SERVO_WINDOWS_WIN32K_LOCKDOWN)
+        if std::env::var_os("SERVO_WINDOWS_WIN32K_LOCKDOWN").is_some() {
+            let syscall_disable = ProcessMitigationSystemCallDisablePolicy { flags: 0x01 };
+            unsafe {
+                if SetProcessMitigationPolicy(
+                    PROCESS_SYSTEM_CALL_DISABLE_POLICY,
+                    &syscall_disable as *const _ as *const c_void,
+                    std::mem::size_of::<ProcessMitigationSystemCallDisablePolicy>(),
+                ) == 0
+                {
+                    warn!("Windows sandbox: Failed to apply Win32k System Call Disable policy");
+                }
             }
         }
 

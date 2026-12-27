@@ -925,19 +925,15 @@ where
         load_data: &LoadData,
         is_private: bool,
     ) -> Result<Rc<EventLoop>, SendError> {
-        let registered_domain_name = if load_data
-            .creation_sandboxing_flag_set
-            .contains(SandboxingFlagSet::SANDBOXED_ORIGIN_BROWSING_CONTEXT_FLAG)
-        {
-            None
-        } else if opts::get().origin_isolation ||
+        let registered_domain_name = isolation_host_for_url(
+            &load_data.url,
+            load_data
+                .creation_sandboxing_flag_set
+                .contains(SandboxingFlagSet::SANDBOXED_ORIGIN_BROWSING_CONTEXT_FLAG),
+            opts::get().origin_isolation,
             self.origin_agent_clustered_origins
-                .contains(&load_data.url.origin())
-        {
-            load_data.url.host().map(|h| h.to_owned())
-        } else {
-            registered_domain_name(&load_data.url)
-        };
+                .contains(&load_data.url.origin()),
+        );
 
         if let Some(event_loop) = self.get_event_loop_for_new_pipeline(
             load_data,
@@ -6414,5 +6410,54 @@ where
                 })
             })
             .clone()
+    }
+}
+
+fn isolation_host_for_url(
+    url: &ServoUrl,
+    sandboxed_origin: bool,
+    origin_isolation: bool,
+    origin_agent_clustered: bool,
+) -> Option<Host> {
+    if sandboxed_origin {
+        None
+    } else if origin_isolation || origin_agent_clustered {
+        url.host().map(|h| h.to_owned())
+    } else {
+        registered_domain_name(url)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use servo_url::ServoUrl;
+
+    use super::isolation_host_for_url;
+
+    #[test]
+    fn test_isolation_host_for_url() {
+        let a = ServoUrl::parse("https://a.example.com/page").unwrap();
+        let b = ServoUrl::parse("https://b.example.com/page").unwrap();
+
+        assert_eq!(isolation_host_for_url(&a, true, false, false), None);
+        assert_eq!(isolation_host_for_url(&a, true, true, true), None);
+
+        // Site-keyed by default: subdomains share eTLD+1 host.
+        assert_eq!(
+            isolation_host_for_url(&a, false, false, false),
+            isolation_host_for_url(&b, false, false, false)
+        );
+
+        // Origin-Agent-Cluster: ?1 isolates subdomains into distinct hosts.
+        assert_ne!(
+            isolation_host_for_url(&a, false, false, true),
+            isolation_host_for_url(&b, false, false, true)
+        );
+
+        // Global origin_isolation isolates subdomains into distinct hosts.
+        assert_ne!(
+            isolation_host_for_url(&a, false, true, false),
+            isolation_host_for_url(&b, false, true, false)
+        );
     }
 }

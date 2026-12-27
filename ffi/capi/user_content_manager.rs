@@ -593,8 +593,10 @@ pub unsafe extern "C" fn servo_webview_builder_set_user_content_manager(
         if builder.is_null() {
             return ServoError::NullArgument;
         }
-        if !crate::handle_registry::is_live(builder, crate::handle_registry::HandleKind::WebViewBuilder)
-        {
+        if !crate::handle_registry::is_live(
+            builder,
+            crate::handle_registry::HandleKind::WebViewBuilder,
+        ) {
             return ServoError::InvalidArgument;
         }
         if user_content_manager.is_null() {

@@ -39,15 +39,15 @@ ignore = [
     # We will need to wait for upstream actions.
     "RUSTSEC-2026-0192",
 
-# Temporary suppressions below: each advisory affects a version already
-# present at this revision. These are tracking items, not fixes; a
-# dependency-upgrade follow-up is required for every entry.
-#
-# Batch 2 (production hardening): treat this list as a burn-down backlog.
-# Remove entries as dependency upgrades land; do not add new ignores without
-# owner + expiry issue/runbook reference.
-#
-# Format: "RUSTSEC-YYYY-NNNN",  # <crate> <version> — <reason>, owner: <team>, expires: <YYYY-MM-DD>
+    # Temporary suppressions below: each advisory affects a version already
+    # present at this revision. These are tracking items, not fixes; a
+    # dependency-upgrade follow-up is required for every entry.
+    #
+    # Batch 2 (production hardening): treat this list as a burn-down backlog.
+    # Remove entries as dependency upgrades land; do not add new ignores without
+    # owner + expiry issue/runbook reference.
+    #
+    # Format: "RUSTSEC-YYYY-NNNN",  # <crate> <version> — <reason>, owner: <team>, expires: <YYYY-MM-DD>
 
     # Unmaintained crates: tracking upstream replacement/migration; the
     # dependency is already present at this revision.
@@ -116,6 +116,7 @@ allow = [
     "MIT",
     "MPL-2.0",
     "OFL-1.1",
+    "Ubuntu-font-1.0",
     "Unicode-3.0",
     "Zlib",
 ]

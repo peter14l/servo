@@ -156,10 +156,16 @@ pub unsafe extern "C" fn servo_webview_builder_create(
         if context.is_null() {
             return std::ptr::null_mut();
         }
-        if !crate::handle_registry::is_live(context, crate::handle_registry::HandleKind::RenderingContext) {
+        if !crate::handle_registry::is_live(
+            context,
+            crate::handle_registry::HandleKind::RenderingContext,
+        ) {
             return std::ptr::null_mut();
         }
-        if !crate::handle_registry::unregister(context, crate::handle_registry::HandleKind::RenderingContext) {
+        if !crate::handle_registry::unregister(
+            context,
+            crate::handle_registry::HandleKind::RenderingContext,
+        ) {
             return std::ptr::null_mut();
         }
 
@@ -223,8 +229,10 @@ pub unsafe extern "C" fn servo_webview_builder_set_url(
         if builder.is_null() {
             return ServoError::NullArgument;
         }
-        if !crate::handle_registry::is_live(builder, crate::handle_registry::HandleKind::WebViewBuilder)
-        {
+        if !crate::handle_registry::is_live(
+            builder,
+            crate::handle_registry::HandleKind::WebViewBuilder,
+        ) {
             return ServoError::InvalidArgument;
         }
         if url.is_null() {
@@ -288,8 +296,10 @@ pub unsafe extern "C" fn servo_webview_builder_set_delegate(
         if builder.is_null() {
             return ServoError::NullArgument;
         }
-        if !crate::handle_registry::is_live(builder, crate::handle_registry::HandleKind::WebViewBuilder)
-        {
+        if !crate::handle_registry::is_live(
+            builder,
+            crate::handle_registry::HandleKind::WebViewBuilder,
+        ) {
             return ServoError::InvalidArgument;
         }
         if !crate::is_compatible_struct_size(
@@ -341,8 +351,10 @@ pub unsafe extern "C" fn servo_webview_builder_set_clipboard_delegate(
         if builder.is_null() {
             return ServoError::NullArgument;
         }
-        if !crate::handle_registry::is_live(builder, crate::handle_registry::HandleKind::WebViewBuilder)
-        {
+        if !crate::handle_registry::is_live(
+            builder,
+            crate::handle_registry::HandleKind::WebViewBuilder,
+        ) {
             return ServoError::InvalidArgument;
         }
         if !crate::is_compatible_struct_size(
@@ -398,8 +410,10 @@ pub unsafe extern "C" fn servo_webview_builder_set_gamepad_delegate(
         if builder.is_null() {
             return ServoError::NullArgument;
         }
-        if !crate::handle_registry::is_live(builder, crate::handle_registry::HandleKind::WebViewBuilder)
-        {
+        if !crate::handle_registry::is_live(
+            builder,
+            crate::handle_registry::HandleKind::WebViewBuilder,
+        ) {
             return ServoError::InvalidArgument;
         }
         if !crate::is_compatible_struct_size(
@@ -431,8 +445,10 @@ pub unsafe extern "C" fn servo_webview_builder_set_hidpi_scale_factor(
         if builder.is_null() {
             return ServoError::NullArgument;
         }
-        if !crate::handle_registry::is_live(builder, crate::handle_registry::HandleKind::WebViewBuilder)
-        {
+        if !crate::handle_registry::is_live(
+            builder,
+            crate::handle_registry::HandleKind::WebViewBuilder,
+        ) {
             return ServoError::InvalidArgument;
         }
         if scale <= 0.0 || !scale.is_finite() {
@@ -458,8 +474,10 @@ pub unsafe extern "C" fn servo_webview_builder_set_private_browsing(
         if builder.is_null() {
             return ServoError::NullArgument;
         }
-        if !crate::handle_registry::is_live(builder, crate::handle_registry::HandleKind::WebViewBuilder)
-        {
+        if !crate::handle_registry::is_live(
+            builder,
+            crate::handle_registry::HandleKind::WebViewBuilder,
+        ) {
             return ServoError::InvalidArgument;
         }
         unsafe {
@@ -495,8 +513,10 @@ pub unsafe extern "C" fn servo_webview_builder_build(
         if builder.is_null() {
             return std::ptr::null_mut();
         }
-        if !crate::handle_registry::is_live(builder, crate::handle_registry::HandleKind::WebViewBuilder)
-        {
+        if !crate::handle_registry::is_live(
+            builder,
+            crate::handle_registry::HandleKind::WebViewBuilder,
+        ) {
             return std::ptr::null_mut();
         }
 
@@ -597,8 +617,10 @@ pub unsafe extern "C" fn servo_webview_builder_free(
         if builder.is_null() {
             return ServoError::NullArgument;
         }
-        if !crate::handle_registry::unregister(builder, crate::handle_registry::HandleKind::WebViewBuilder)
-        {
+        if !crate::handle_registry::unregister(
+            builder,
+            crate::handle_registry::HandleKind::WebViewBuilder,
+        ) {
             return ServoError::InvalidArgument;
         }
 
@@ -665,10 +687,16 @@ pub unsafe extern "C" fn servo_create_new_webview_builder_create(
         if request.is_null() || context.is_null() {
             return std::ptr::null_mut();
         }
-        if !crate::handle_registry::is_live(context, crate::handle_registry::HandleKind::RenderingContext) {
+        if !crate::handle_registry::is_live(
+            context,
+            crate::handle_registry::HandleKind::RenderingContext,
+        ) {
             return std::ptr::null_mut();
         }
-        if !crate::handle_registry::unregister(context, crate::handle_registry::HandleKind::RenderingContext) {
+        if !crate::handle_registry::unregister(
+            context,
+            crate::handle_registry::HandleKind::RenderingContext,
+        ) {
             return std::ptr::null_mut();
         }
 
@@ -1745,8 +1773,8 @@ pub unsafe extern "C" fn servo_webview_notify_key_event(
 
         let modifiers = Modifiers::from_bits_truncate(modifiers);
 
-        let key = if key_str.chars().count() == 1 &&
-            key_str.chars().next().is_some_and(|c| !c.is_control())
+        let key = if key_str.chars().count() == 1
+            && key_str.chars().next().is_some_and(|c| !c.is_control())
         {
             Key::Character(key_str.to_string())
         } else {

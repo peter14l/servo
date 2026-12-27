@@ -17,12 +17,12 @@ use embedder_traits::{
 use headers::{ContentLength, ContentRange, ContentType, HeaderMap, HeaderMapExt, Range};
 use log::warn;
 use mime::Mime;
+use net_traits::NetworkError;
 use net_traits::blob_url_store::{BlobBuf, BlobTokenCommunicator, BlobURLStoreError};
 use net_traits::filemanager_thread::{
     FileManagerResult, FileManagerThreadError, FileManagerThreadMsg, FileTokenCheck,
     GetTokenForFileReply, ReadFileProgress, RelativePos,
 };
-use net_traits::NetworkError;
 use net_traits::response::{Response, ResponseBody};
 use parking_lot::{Mutex, RwLock};
 use profile_traits::generic_callback::GenericCallback;
@@ -230,7 +230,7 @@ impl FileManager {
                                 error.to_string(),
                             )));
                             return;
-                        }
+                        },
                     };
                     let mut buffer_len = buffer.len();
                     if let ResponseBody::Receiving(ref mut body) = *res_body.lock() {

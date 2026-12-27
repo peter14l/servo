@@ -161,10 +161,7 @@ fn fontfamily_to_singlefontfamily(family: &FontFamily) -> SingleFontFamily {
 impl FontResolver for SvgFontResolver {
     fn resolve(&self, font: &Font, database: &mut Arc<fontdb::Database>) -> Option<fontdb::ID> {
         {
-            let id_cache = self
-                .font_id_cache
-                .lock()
-                .unwrap_or_else(|e| e.into_inner());
+            let id_cache = self.font_id_cache.lock().unwrap_or_else(|e| e.into_inner());
             if let Some(font_id) = id_cache.get(font) {
                 return Some(*font_id);
             }

@@ -172,10 +172,10 @@ impl ServoValue {
                 }
             },
             JSValue::String(s) => Self::new(ValueData::String(s.clone())),
-            JSValue::Element(s) |
-            JSValue::ShadowRoot(s) |
-            JSValue::Frame(s) |
-            JSValue::Window(s) => Self::new(ValueData::String(s.clone())),
+            JSValue::Element(s)
+            | JSValue::ShadowRoot(s)
+            | JSValue::Frame(s)
+            | JSValue::Window(s) => Self::new(ValueData::String(s.clone())),
             JSValue::Array(items) => {
                 let list: Vec<ServoValue> = items.iter().map(ServoValue::from_jsvalue).collect();
                 Self::new(ValueData::List(list))
@@ -767,12 +767,16 @@ pub unsafe extern "C" fn servo_value_set_dictionary(
         if dict.is_null() {
             return ServoError::NullArgument;
         }
-        if !crate::handle_registry::is_live(dict, crate::handle_registry::HandleKind::DictionaryValue)
-        {
+        if !crate::handle_registry::is_live(
+            dict,
+            crate::handle_registry::HandleKind::DictionaryValue,
+        ) {
             return ServoError::InvalidArgument;
         }
-        if !crate::handle_registry::unregister(dict, crate::handle_registry::HandleKind::DictionaryValue)
-        {
+        if !crate::handle_registry::unregister(
+            dict,
+            crate::handle_registry::HandleKind::DictionaryValue,
+        ) {
             return ServoError::InvalidArgument;
         }
         let mut dict = unsafe { Box::from_raw(dict) };
@@ -805,7 +809,8 @@ pub unsafe extern "C" fn servo_value_set_list(
         if !crate::handle_registry::is_live(list, crate::handle_registry::HandleKind::ListValue) {
             return ServoError::InvalidArgument;
         }
-        if !crate::handle_registry::unregister(list, crate::handle_registry::HandleKind::ListValue) {
+        if !crate::handle_registry::unregister(list, crate::handle_registry::HandleKind::ListValue)
+        {
             return ServoError::InvalidArgument;
         }
         let mut list = unsafe { Box::from_raw(list) };
@@ -833,7 +838,10 @@ pub unsafe extern "C" fn servo_dictionary_free(dict: *mut ServoDictionaryValue) 
         if dict.is_null() {
             return ServoError::NullArgument;
         }
-        if !crate::handle_registry::unregister(dict, crate::handle_registry::HandleKind::DictionaryValue) {
+        if !crate::handle_registry::unregister(
+            dict,
+            crate::handle_registry::HandleKind::DictionaryValue,
+        ) {
             return ServoError::InvalidArgument;
         }
         unsafe {
@@ -858,8 +866,10 @@ pub unsafe extern "C" fn servo_dictionary_set_key(
         if dict.is_null() {
             return ServoError::NullArgument;
         }
-        if !crate::handle_registry::is_live(dict, crate::handle_registry::HandleKind::DictionaryValue)
-        {
+        if !crate::handle_registry::is_live(
+            dict,
+            crate::handle_registry::HandleKind::DictionaryValue,
+        ) {
             return ServoError::InvalidArgument;
         }
         if key.is_null() {
@@ -901,8 +911,10 @@ pub unsafe extern "C" fn servo_dictionary_get_key(
         if dict.is_null() {
             return ServoError::NullArgument;
         }
-        if !crate::handle_registry::is_live(dict, crate::handle_registry::HandleKind::DictionaryValue)
-        {
+        if !crate::handle_registry::is_live(
+            dict,
+            crate::handle_registry::HandleKind::DictionaryValue,
+        ) {
             return ServoError::InvalidArgument;
         }
         if key.is_null() {
@@ -943,8 +955,10 @@ pub unsafe extern "C" fn servo_dictionary_has_key(
         if dict.is_null() {
             return ServoError::NullArgument;
         }
-        if !crate::handle_registry::is_live(dict, crate::handle_registry::HandleKind::DictionaryValue)
-        {
+        if !crate::handle_registry::is_live(
+            dict,
+            crate::handle_registry::HandleKind::DictionaryValue,
+        ) {
             return ServoError::InvalidArgument;
         }
         if key.is_null() {
@@ -974,8 +988,10 @@ pub unsafe extern "C" fn servo_dictionary_get_size(
         if dict.is_null() {
             return ServoError::NullArgument;
         }
-        if !crate::handle_registry::is_live(dict, crate::handle_registry::HandleKind::DictionaryValue)
-        {
+        if !crate::handle_registry::is_live(
+            dict,
+            crate::handle_registry::HandleKind::DictionaryValue,
+        ) {
             return ServoError::InvalidArgument;
         }
         if out.is_null() {
@@ -1000,8 +1016,7 @@ pub unsafe extern "C" fn servo_dictionary_get_keys(
     if dict.is_null() {
         return 0;
     }
-    if !crate::handle_registry::is_live(dict, crate::handle_registry::HandleKind::DictionaryValue)
-    {
+    if !crate::handle_registry::is_live(dict, crate::handle_registry::HandleKind::DictionaryValue) {
         return 0;
     }
     let dict = unsafe { &*dict };
@@ -1036,7 +1051,8 @@ pub unsafe extern "C" fn servo_list_free(list: *mut ServoListValue) -> ServoErro
         if list.is_null() {
             return ServoError::NullArgument;
         }
-        if !crate::handle_registry::unregister(list, crate::handle_registry::HandleKind::ListValue) {
+        if !crate::handle_registry::unregister(list, crate::handle_registry::HandleKind::ListValue)
+        {
             return ServoError::InvalidArgument;
         }
         unsafe {

@@ -886,9 +886,9 @@ impl ResourceChannelManager {
                 return false;
             },
             // Ignore these messages as they are only sent on very specific channels.
-            CoreResourceMsg::CollectMemoryReport(_) |
-            CoreResourceMsg::RevokeTokenForFile(..) |
-            CoreResourceMsg::RefreshTokenForFile(..) => {},
+            CoreResourceMsg::CollectMemoryReport(_)
+            | CoreResourceMsg::RevokeTokenForFile(..)
+            | CoreResourceMsg::RefreshTokenForFile(..) => {},
         }
         true
     }
@@ -962,7 +962,9 @@ impl CoreResourceManager {
                 Response::network_error(NetworkError::ResourceLoadError("Failed to preload".into()))
             })
             .unwrap_or(response);
-        let mut preloaded_resources = preloaded_resources.lock().unwrap_or_else(|e| e.into_inner());
+        let mut preloaded_resources = preloaded_resources
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
         // Step 11.5. If entry's on response available is null, then set entry's response to response;
         // otherwise call entry's on response available given response.
         if let Some(entry) = preloaded_resources.get_mut(&preload_id) {
@@ -1037,7 +1039,10 @@ impl CoreResourceManager {
         let in_flight_keep_alive_records = self.in_flight_keep_alive_records.clone();
         let preloaded_resources = self.preloaded_resources.clone();
         if let Some(ref preload_id) = request.preload_id {
-            let mut preloaded_resources = self.preloaded_resources.lock().unwrap_or_else(|e| e.into_inner());
+            let mut preloaded_resources = self
+                .preloaded_resources
+                .lock()
+                .unwrap_or_else(|e| e.into_inner());
             let entry = PreloadEntry::new(request.integrity_metadata.clone());
             preloaded_resources.insert(preload_id.clone(), entry);
         }
@@ -1182,28 +1187,28 @@ fn matches_filter(
     secure_opt: Option<bool>,
     session_opt: Option<bool>,
 ) -> bool {
-    if let Some(name) = name_opt &&
-        cookie.cookie.name() != name
+    if let Some(name) = name_opt
+        && cookie.cookie.name() != name
     {
         return false;
     }
-    if let Some(domain) = domain_opt &&
-        cookie.cookie.domain() != Some(domain.as_str())
+    if let Some(domain) = domain_opt
+        && cookie.cookie.domain() != Some(domain.as_str())
     {
         return false;
     }
-    if let Some(path) = path_opt &&
-        cookie.cookie.path() != Some(path.as_str())
+    if let Some(path) = path_opt
+        && cookie.cookie.path() != Some(path.as_str())
     {
         return false;
     }
-    if let Some(secure) = secure_opt &&
-        cookie.cookie.secure().unwrap_or(false) != secure
+    if let Some(secure) = secure_opt
+        && cookie.cookie.secure().unwrap_or(false) != secure
     {
         return false;
     }
-    if let Some(session) = session_opt &&
-        cookie.persistent == session
+    if let Some(session) = session_opt
+        && cookie.persistent == session
     {
         // session=true means session cookie (non-persistent)
         // session=false means persistent cookie

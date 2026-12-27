@@ -227,7 +227,10 @@ pub unsafe extern "C" fn servo_site_data_visit_all_cookies(
         if manager.is_null() {
             return crate::ServoError::NullArgument;
         }
-        if !crate::handle_registry::is_live(manager, crate::handle_registry::HandleKind::SiteDataManager) {
+        if !crate::handle_registry::is_live(
+            manager,
+            crate::handle_registry::HandleKind::SiteDataManager,
+        ) {
             return crate::ServoError::InvalidArgument;
         }
         if visitor.is_none() {
@@ -282,7 +285,10 @@ pub unsafe extern "C" fn servo_site_data_visit_cookies_for_url(
         if manager.is_null() {
             return crate::ServoError::NullArgument;
         }
-        if !crate::handle_registry::is_live(manager, crate::handle_registry::HandleKind::SiteDataManager) {
+        if !crate::handle_registry::is_live(
+            manager,
+            crate::handle_registry::HandleKind::SiteDataManager,
+        ) {
             return crate::ServoError::InvalidArgument;
         }
         if url.is_null() {
@@ -351,7 +357,10 @@ pub unsafe extern "C" fn servo_site_data_delete_all_cookies(
         if manager.is_null() {
             return crate::ServoError::NullArgument;
         }
-        if !crate::handle_registry::is_live(manager, crate::handle_registry::HandleKind::SiteDataManager) {
+        if !crate::handle_registry::is_live(
+            manager,
+            crate::handle_registry::HandleKind::SiteDataManager,
+        ) {
             return crate::ServoError::InvalidArgument;
         }
 
@@ -472,7 +481,10 @@ pub unsafe extern "C" fn servo_site_data_delete_cookies_for_url(
         if manager.is_null() {
             return crate::ServoError::NullArgument;
         }
-        if !crate::handle_registry::is_live(manager, crate::handle_registry::HandleKind::SiteDataManager) {
+        if !crate::handle_registry::is_live(
+            manager,
+            crate::handle_registry::HandleKind::SiteDataManager,
+        ) {
             return crate::ServoError::InvalidArgument;
         }
         if url.is_null() {
@@ -536,7 +548,10 @@ pub unsafe extern "C" fn servo_site_data_delete_cookie(
         if manager.is_null() {
             return crate::ServoError::NullArgument;
         }
-        if !crate::handle_registry::is_live(manager, crate::handle_registry::HandleKind::SiteDataManager) {
+        if !crate::handle_registry::is_live(
+            manager,
+            crate::handle_registry::HandleKind::SiteDataManager,
+        ) {
             return crate::ServoError::InvalidArgument;
         }
         if url.is_null() {
@@ -601,7 +616,10 @@ pub unsafe extern "C" fn servo_site_data_flush_store(
         if manager.is_null() {
             return crate::ServoError::NullArgument;
         }
-        if !crate::handle_registry::is_live(manager, crate::handle_registry::HandleKind::SiteDataManager) {
+        if !crate::handle_registry::is_live(
+            manager,
+            crate::handle_registry::HandleKind::SiteDataManager,
+        ) {
             return crate::ServoError::InvalidArgument;
         }
 

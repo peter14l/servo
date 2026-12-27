@@ -100,9 +100,9 @@ impl AudioParam {
         if let Some(node_id) = self.node {
             self.context
                 .audio_context_impl()
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .message_node(node_id, message);
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .message_node(node_id, message);
         }
     }
 
@@ -130,9 +130,9 @@ impl AudioParamMethods<crate::DomTypeHolder> for AudioParam {
         // > AudioBufferSourceNode
         // > The AudioParams playbackRate and detune MUST be "k-rate". An InvalidStateError must be
         // > thrown if the rate is changed to "a-rate".
-        if automation_rate == AutomationRate::A_rate &&
-            self.node_type == AudioNodeType::AudioBufferSourceNode &&
-            (self.param == ParamType::Detune || self.param == ParamType::PlaybackRate)
+        if automation_rate == AutomationRate::A_rate
+            && self.node_type == AudioNodeType::AudioBufferSourceNode
+            && (self.param == ParamType::Detune || self.param == ParamType::PlaybackRate)
         {
             return Err(Error::InvalidState(None));
         }

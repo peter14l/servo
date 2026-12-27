@@ -243,7 +243,10 @@ pub unsafe extern "C" fn servo_site_data_cookies_for_url(
     if manager.is_null() || url.is_null() {
         return 0;
     }
-    if !crate::handle_registry::is_live(manager, crate::handle_registry::HandleKind::SiteDataManager) {
+    if !crate::handle_registry::is_live(
+        manager,
+        crate::handle_registry::HandleKind::SiteDataManager,
+    ) {
         return 0;
     }
 
@@ -329,7 +332,10 @@ pub unsafe extern "C" fn servo_site_data_set_cookie(
     if manager.is_null() || url.is_null() || cookie.is_null() {
         return -1;
     }
-    if !crate::handle_registry::is_live(manager, crate::handle_registry::HandleKind::SiteDataManager) {
+    if !crate::handle_registry::is_live(
+        manager,
+        crate::handle_registry::HandleKind::SiteDataManager,
+    ) {
         return -1;
     }
 
@@ -348,10 +354,10 @@ pub unsafe extern "C" fn servo_site_data_set_cookie(
 
         // SAFETY: The caller is assumed to uphold the safety requirements.
         let cookie_ref = unsafe { &*cookie };
-        if cookie_ref.name.is_null() ||
-            cookie_ref.value.is_null() ||
-            cookie_ref.domain.is_null() ||
-            cookie_ref.path.is_null()
+        if cookie_ref.name.is_null()
+            || cookie_ref.value.is_null()
+            || cookie_ref.domain.is_null()
+            || cookie_ref.path.is_null()
         {
             return -1;
         }
@@ -437,7 +443,10 @@ pub unsafe extern "C" fn servo_site_data_clear_cookies(manager: *mut ServoSiteDa
     if manager.is_null() {
         return;
     }
-    if !crate::handle_registry::is_live(manager, crate::handle_registry::HandleKind::SiteDataManager) {
+    if !crate::handle_registry::is_live(
+        manager,
+        crate::handle_registry::HandleKind::SiteDataManager,
+    ) {
         return;
     }
 
@@ -467,7 +476,10 @@ pub unsafe extern "C" fn servo_site_data_clear_session_cookies(manager: *mut Ser
     if manager.is_null() {
         return;
     }
-    if !crate::handle_registry::is_live(manager, crate::handle_registry::HandleKind::SiteDataManager) {
+    if !crate::handle_registry::is_live(
+        manager,
+        crate::handle_registry::HandleKind::SiteDataManager,
+    ) {
         return;
     }
 
@@ -558,8 +570,10 @@ pub unsafe extern "C" fn servo_site_data_visit_sites(
         if manager.is_null() {
             return ServoError::NullArgument;
         }
-        if !crate::handle_registry::is_live(manager, crate::handle_registry::HandleKind::SiteDataManager)
-        {
+        if !crate::handle_registry::is_live(
+            manager,
+            crate::handle_registry::HandleKind::SiteDataManager,
+        ) {
             return ServoError::InvalidArgument;
         }
         let Some(visitor) = visitor else {
@@ -644,8 +658,10 @@ pub unsafe extern "C" fn servo_site_data_clear_site_data(
         if manager.is_null() {
             return ServoError::NullArgument;
         }
-        if !crate::handle_registry::is_live(manager, crate::handle_registry::HandleKind::SiteDataManager)
-        {
+        if !crate::handle_registry::is_live(
+            manager,
+            crate::handle_registry::HandleKind::SiteDataManager,
+        ) {
             return ServoError::InvalidArgument;
         }
         if count > 0 && sites.is_null() {

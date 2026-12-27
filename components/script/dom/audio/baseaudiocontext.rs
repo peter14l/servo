@@ -161,11 +161,17 @@ impl BaseAudioContext {
     }
 
     pub(crate) fn destination_node(&self) -> NodeId {
-        self.audio_context_impl.lock().unwrap_or_else(|e| e.into_inner()).dest_node()
+        self.audio_context_impl
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .dest_node()
     }
 
     pub(crate) fn listener(&self) -> NodeId {
-        self.audio_context_impl.lock().unwrap_or_else(|e| e.into_inner()).listener()
+        self.audio_context_impl
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .listener()
     }
 
     // https://webaudio.github.io/web-audio-api/#allowed-to-start
@@ -231,7 +237,10 @@ impl BaseAudioContext {
 
     /// Control thread processing state
     pub(crate) fn control_thread_state(&self) -> ProcessingState {
-        self.audio_context_impl.lock().unwrap_or_else(|e| e.into_inner()).state()
+        self.audio_context_impl
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .state()
     }
 
     /// Set audio context state
@@ -243,7 +252,12 @@ impl BaseAudioContext {
         let this = Trusted::new(self);
         // Set the rendering thread state to 'running' and start
         // rendering the audio graph.
-        match self.audio_context_impl.lock().unwrap_or_else(|e| e.into_inner()).resume() {
+        match self
+            .audio_context_impl
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .resume()
+        {
             Some(()) => {
                 self.take_pending_resume_promises(Ok(()));
                 self.global().task_manager().dom_manipulation_task_source().queue(
@@ -288,7 +302,11 @@ impl BaseAudioContextMethods<crate::DomTypeHolder> for BaseAudioContext {
 
     /// <https://webaudio.github.io/web-audio-api/#dom-baseaudiocontext-currenttime>
     fn CurrentTime(&self) -> Finite<f64> {
-        let current_time = self.audio_context_impl.lock().unwrap_or_else(|e| e.into_inner()).current_time();
+        let current_time = self
+            .audio_context_impl
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .current_time();
         Finite::wrap(current_time)
     }
 
@@ -303,7 +321,13 @@ impl BaseAudioContextMethods<crate::DomTypeHolder> for BaseAudioContext {
         let promise = Promise::new_in_realm(cx);
 
         // Step 2.
-        if self.audio_context_impl.lock().unwrap_or_else(|e| e.into_inner()).state() == ProcessingState::Closed {
+        if self
+            .audio_context_impl
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .state()
+            == ProcessingState::Closed
+        {
             promise.reject_error(cx, Error::InvalidState(None));
             return promise;
         }
@@ -482,10 +506,10 @@ impl BaseAudioContextMethods<crate::DomTypeHolder> for BaseAudioContext {
         length: u32,
         sample_rate: Finite<f32>,
     ) -> Fallible<DomRoot<AudioBuffer>> {
-        if number_of_channels == 0 ||
-            number_of_channels > MAX_CHANNEL_COUNT ||
-            length == 0 ||
-            *sample_rate <= 0.
+        if number_of_channels == 0
+            || number_of_channels > MAX_CHANNEL_COUNT
+            || length == 0
+            || *sample_rate <= 0.
         {
             return Err(Error::NotSupported(None));
         }

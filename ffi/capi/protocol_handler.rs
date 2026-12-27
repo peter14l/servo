@@ -730,8 +730,10 @@ mod tests {
             >(
                 |request: *const ServoWebResourceRequest,
                  _response: *mut ServoWebResourceResponse,
-                 user_data: *mut c_void| -> bool {
-                    let (calls, urls) = &*(user_data as *const (Arc<AtomicUsize>, Arc<Mutex<Vec<String>>>));
+                 user_data: *mut c_void|
+                 -> bool {
+                    let (calls, urls) =
+                        &*(user_data as *const (Arc<AtomicUsize>, Arc<Mutex<Vec<String>>>));
                     calls.fetch_add(1, Ordering::SeqCst);
                     let url = if request.is_null() {
                         String::new()

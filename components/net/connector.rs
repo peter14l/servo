@@ -713,10 +713,10 @@ pub fn create_http_client(tls_config: TlsConfig) -> ServoClient {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::cell::Cell;
-    use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified};
     use rustls::SignatureScheme;
+    use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified};
     use rustls_pki_types::UnixTime;
+    use std::cell::Cell;
 
     struct MockVerifier {
         result: Cell<Result<ServerCertVerified, rustls::Error>>,
@@ -724,7 +724,9 @@ mod tests {
 
     impl MockVerifier {
         fn new(result: Result<ServerCertVerified, rustls::Error>) -> Self {
-            Self { result: Cell::new(result) }
+            Self {
+                result: Cell::new(result),
+            }
         }
     }
 
@@ -784,7 +786,10 @@ mod tests {
             &[],
             UnixTime::from_secs(0),
         );
-        assert!(result.is_ok(), "certificate errors should be ignored when flag is set");
+        assert!(
+            result.is_ok(),
+            "certificate errors should be ignored when flag is set"
+        );
     }
 
     #[test]
@@ -797,7 +802,10 @@ mod tests {
             &[],
             UnixTime::from_secs(0),
         );
-        assert!(result.is_err(), "certificate errors should not be ignored when flag is unset");
+        assert!(
+            result.is_err(),
+            "certificate errors should not be ignored when flag is unset"
+        );
     }
 
     #[test]
@@ -860,6 +868,9 @@ mod tests {
             &[],
             UnixTime::from_secs(0),
         );
-        assert!(result.is_err(), "non-overridden certificates should be denied");
+        assert!(
+            result.is_err(),
+            "non-overridden certificates should be denied"
+        );
     }
 }

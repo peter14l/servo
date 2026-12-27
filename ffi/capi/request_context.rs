@@ -67,7 +67,9 @@ pub struct ServoRequestContext {
 #[unsafe(no_mangle)]
 pub extern "C" fn servo_request_context_create() -> *mut ServoRequestContext {
     ServoError::catch_ffi_ptr(|| {
-        let ctx = Box::into_raw(Box::new(ServoRequestContext { inner: RequestContext::new() }));
+        let ctx = Box::into_raw(Box::new(ServoRequestContext {
+            inner: RequestContext::new(),
+        }));
         crate::handle_registry::register(ctx, crate::handle_registry::HandleKind::RequestContext);
         ctx
     })
@@ -428,8 +430,10 @@ pub unsafe extern "C" fn servo_builder_set_request_context(
         if context.is_null() {
             return ServoError::NullArgument;
         }
-        if !crate::handle_registry::is_live(context, crate::handle_registry::HandleKind::RequestContext)
-        {
+        if !crate::handle_registry::is_live(
+            context,
+            crate::handle_registry::HandleKind::RequestContext,
+        ) {
             return ServoError::InvalidArgument;
         }
         if !crate::handle_registry::unregister(
@@ -486,19 +490,25 @@ pub unsafe extern "C" fn servo_webview_builder_set_request_context(
         if builder.is_null() {
             return ServoError::NullArgument;
         }
-        if !crate::handle_registry::is_live(builder, crate::handle_registry::HandleKind::WebViewBuilder)
-        {
+        if !crate::handle_registry::is_live(
+            builder,
+            crate::handle_registry::HandleKind::WebViewBuilder,
+        ) {
             return ServoError::InvalidArgument;
         }
         if context.is_null() {
             return ServoError::NullArgument;
         }
-        if !crate::handle_registry::is_live(context, crate::handle_registry::HandleKind::RequestContext)
-        {
+        if !crate::handle_registry::is_live(
+            context,
+            crate::handle_registry::HandleKind::RequestContext,
+        ) {
             return ServoError::InvalidArgument;
         }
-        if !crate::handle_registry::unregister(context, crate::handle_registry::HandleKind::RequestContext)
-        {
+        if !crate::handle_registry::unregister(
+            context,
+            crate::handle_registry::HandleKind::RequestContext,
+        ) {
             return ServoError::InvalidArgument;
         }
 

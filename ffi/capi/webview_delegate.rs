@@ -1297,13 +1297,7 @@ impl WebViewDelegate for ServoWebViewDelegate {
         // documented to free it with `servo_value_free`.
         let value_ptr = Box::into_raw(Box::new(value));
         crate::handle_registry::register(value_ptr, crate::handle_registry::HandleKind::Value);
-        unsafe {
-            callback(
-                &mut webview as *mut WebView,
-                value_ptr,
-                self.user_data,
-            )
-        };
+        unsafe { callback(&mut webview as *mut WebView, value_ptr, self.user_data) };
     }
 
     fn show_console_message(&self, mut webview: WebView, level: ConsoleLogLevel, message: String) {

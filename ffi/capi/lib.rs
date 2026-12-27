@@ -74,7 +74,9 @@ pub fn set_poison_callback_buffers(enabled: bool) -> bool {
 /// a no-op.
 #[inline]
 pub fn poison_callback_buffer(ptr: *const c_char, len: usize) {
-    if !POISON_CALLBACK_BUFFERS.load(std::sync::atomic::Ordering::Relaxed) || ptr.is_null() || len == 0
+    if !POISON_CALLBACK_BUFFERS.load(std::sync::atomic::Ordering::Relaxed)
+        || ptr.is_null()
+        || len == 0
     {
         return;
     }
@@ -92,7 +94,9 @@ pub fn install_panic_hook() {
     PANIC_HOOK_INSTALLED.call_once(|| {
         let previous = std::panic::take_hook();
         std::panic::set_hook(Box::new(move |info| {
-            let location = info.location().map(|l| format!("{}:{}:{}", l.file(), l.line(), l.column()));
+            let location = info
+                .location()
+                .map(|l| format!("{}:{}:{}", l.file(), l.line(), l.column()));
             let payload = if let Some(s) = info.payload().downcast_ref::<&str>() {
                 s.to_string()
             } else if let Some(s) = info.payload().downcast_ref::<String>() {
@@ -691,8 +695,8 @@ pub extern "C" fn servo_capi_is_multiprocess_enabled() -> bool {
 /// This predicate mirrors the platforms where a true sandbox profile is activated.
 #[unsafe(no_mangle)]
 pub extern "C" fn servo_capi_is_sandboxing_supported() -> bool {
-    cfg!(feature = "multiprocess") &&
-        cfg!(not(any(
+    cfg!(feature = "multiprocess")
+        && cfg!(not(any(
             target_os = "windows",
             target_os = "ios",
             target_os = "android",
@@ -1153,7 +1157,8 @@ pub unsafe extern "C" fn servo_builder_free(builder: *mut ServoBuilder) -> Servo
         if builder.is_null() {
             return ServoError::NullArgument;
         }
-        if !crate::handle_registry::unregister(builder, crate::handle_registry::HandleKind::Builder) {
+        if !crate::handle_registry::unregister(builder, crate::handle_registry::HandleKind::Builder)
+        {
             return ServoError::InvalidArgument;
         }
 
@@ -1209,7 +1214,8 @@ mod tests {
 
         let mut thread_handles = Vec::new();
         for t in 0..n_threads {
-            let thread_handles_slice = handles[t * ops_per_thread..(t + 1) * ops_per_thread].to_vec();
+            let thread_handles_slice =
+                handles[t * ops_per_thread..(t + 1) * ops_per_thread].to_vec();
             thread_handles.push(thread::spawn(move || {
                 for (i, &h) in thread_handles_slice.iter().enumerate() {
                     let kind = if i % 2 == 0 {

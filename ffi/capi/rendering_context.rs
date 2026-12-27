@@ -54,7 +54,10 @@ pub extern "C" fn servo_rendering_context_create_software(
                     inner: Rc::new(context),
                     window_context: None,
                 }));
-                crate::handle_registry::register(ctx, crate::handle_registry::HandleKind::RenderingContext);
+                crate::handle_registry::register(
+                    ctx,
+                    crate::handle_registry::HandleKind::RenderingContext,
+                );
                 ctx
             },
             Err(error) => {
@@ -117,7 +120,10 @@ pub unsafe extern "C" fn servo_rendering_context_create_window(
                     inner: rc.clone(),
                     window_context: Some(rc),
                 }));
-                crate::handle_registry::register(ctx, crate::handle_registry::HandleKind::RenderingContext);
+                crate::handle_registry::register(
+                    ctx,
+                    crate::handle_registry::HandleKind::RenderingContext,
+                );
                 ctx
             },
             Err(error) => {
@@ -159,7 +165,10 @@ pub unsafe extern "C" fn servo_rendering_context_create_offscreen(
             log::error!("parent RenderingContext must not be null");
             return std::ptr::null_mut();
         }
-        if !crate::handle_registry::is_live(parent, crate::handle_registry::HandleKind::RenderingContext) {
+        if !crate::handle_registry::is_live(
+            parent,
+            crate::handle_registry::HandleKind::RenderingContext,
+        ) {
             log::error!("parent RenderingContext is not a live handle");
             return std::ptr::null_mut();
         }
@@ -217,7 +226,10 @@ pub unsafe extern "C" fn servo_rendering_context_free(
         if context.is_null() {
             return ServoError::NullArgument;
         }
-        if !crate::handle_registry::unregister(context, crate::handle_registry::HandleKind::RenderingContext) {
+        if !crate::handle_registry::unregister(
+            context,
+            crate::handle_registry::HandleKind::RenderingContext,
+        ) {
             return ServoError::InvalidArgument;
         }
 
@@ -250,7 +262,10 @@ pub unsafe extern "C" fn servo_rendering_context_present(
         if context.is_null() {
             return ServoError::NullArgument;
         }
-        if !crate::handle_registry::is_live(context, crate::handle_registry::HandleKind::RenderingContext) {
+        if !crate::handle_registry::is_live(
+            context,
+            crate::handle_registry::HandleKind::RenderingContext,
+        ) {
             return ServoError::InvalidArgument;
         }
 
@@ -317,7 +332,10 @@ pub unsafe extern "C" fn servo_rendering_context_create_windows_hwnd(
                     inner: rc.clone(),
                     window_context: Some(rc),
                 }));
-                crate::handle_registry::register(ctx, crate::handle_registry::HandleKind::RenderingContext);
+                crate::handle_registry::register(
+                    ctx,
+                    crate::handle_registry::HandleKind::RenderingContext,
+                );
                 ctx
             },
             Err(error) => {

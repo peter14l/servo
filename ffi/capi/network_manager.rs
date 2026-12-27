@@ -127,7 +127,8 @@ pub unsafe extern "C" fn servo_network_manager_get_cache_entries(
     if manager.is_null() {
         return 0;
     }
-    if !crate::handle_registry::is_live(manager, crate::handle_registry::HandleKind::NetworkManager) {
+    if !crate::handle_registry::is_live(manager, crate::handle_registry::HandleKind::NetworkManager)
+    {
         return 0;
     }
 

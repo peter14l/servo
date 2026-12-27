@@ -2343,7 +2343,9 @@ impl Node {
         N: DerivedFrom<Node> + DomObject + DomObjectWrap<crate::DomTypeHolder>,
     {
         let window = document.window();
-        reflect_dom_object_with_proto(cx, node, window, proto)
+        let rooted = reflect_dom_object_with_proto(cx, node, window, proto);
+        register_node_address(rooted.upcast::<Node>().reflector().get_jsobject().get() as usize);
+        rooted
     }
 
     pub(crate) fn reflect_weak_referenceable_node_with_proto<N>(
@@ -2356,7 +2358,9 @@ impl Node {
         N: DerivedFrom<Node> + DomObject + WeakReferenceableDomObjectWrap<crate::DomTypeHolder>,
     {
         let window = document.window();
-        reflect_weak_referenceable_dom_object_with_proto(cx, node, window, proto)
+        let rooted = reflect_weak_referenceable_dom_object_with_proto(cx, node, window, proto);
+        register_node_address(rooted.upcast::<Node>().reflector().get_jsobject().get() as usize);
+        rooted
     }
 
     pub(crate) fn new_inherited(doc: &Document) -> Node {

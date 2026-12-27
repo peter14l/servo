@@ -669,16 +669,15 @@ impl ImageCacheStore {
             Some(load) => load,
             None => return,
         };
-        let url = match pending_load.final_url.clone() {
-            Some(url) => url,
-            None => return,
-        };
+        let url = pending_load.final_url.clone();
         let image_response = match load_result {
             LoadResult::LoadedRasterImage(raster_image) => {
                 assert!(raster_image.id.is_some());
+                let Some(url) = url else { return };
                 ImageResponse::Loaded(Image::Raster(Arc::new(raster_image)), url)
             },
             LoadResult::LoadedVectorImage(vector_image) => {
+                let Some(url) = url else { return };
                 self.vector_images.insert(key, vector_image.clone());
                 let natural_dimensions = vector_image.svg_tree.size().to_int_size();
                 let metadata = ImageMetadata {

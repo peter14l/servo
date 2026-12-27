@@ -2502,6 +2502,34 @@ int test_capi_error_codes_unique(void)
     return 0;
 }
 
+int test_capi_value_roundtrip_and_type_guards(void)
+{
+    ServoValue* garbage_val = (ServoValue*)(uintptr_t)0x1;
+    if (servo_value_set_int(NULL, 1) != SERVO_ERROR_NULL_ARGUMENT
+        || servo_value_set_bool(NULL, true) != SERVO_ERROR_NULL_ARGUMENT
+        || servo_value_set_double(NULL, 1.5) != SERVO_ERROR_NULL_ARGUMENT
+        || servo_value_set_string(NULL, "x") != SERVO_ERROR_NULL_ARGUMENT
+        || servo_value_set_int(garbage_val, 1) != SERVO_ERROR_INVALID_ARGUMENT
+        || servo_value_set_bool(garbage_val, true) != SERVO_ERROR_INVALID_ARGUMENT
+        || servo_value_set_double(garbage_val, 1.5) != SERVO_ERROR_INVALID_ARGUMENT
+        || servo_value_set_string(garbage_val, "x") != SERVO_ERROR_INVALID_ARGUMENT) {
+        return 1;
+    }
+
+    ServoValue* val = servo_value_create();
+    if (!val)
+        return 1;
+    if (servo_value_set_double(val, 3.25) != SERVO_ERROR_OK
+        || servo_value_set_bool(val, true) != SERVO_ERROR_OK
+        || servo_value_set_int(val, 42) != SERVO_ERROR_OK
+        || servo_value_set_string(val, "ok") != SERVO_ERROR_OK) {
+        servo_value_free(val);
+        return 1;
+    }
+    servo_value_free(val);
+    return 0;
+}
+
 int test_capi_soak_handle_lifecycle(void)
 {
     for (int i = 0; i < 2000; i++) {
@@ -3758,6 +3786,7 @@ int run_c_api_tests(void)
     RUN_TEST(test_capi_options_string_and_prefs_invalid_args);
     RUN_TEST(test_capi_sandbox_query_and_disable_contract);
     RUN_TEST(test_capi_error_codes_unique);
+    RUN_TEST(test_capi_value_roundtrip_and_type_guards);
     RUN_TEST(test_capi_soak_handle_lifecycle);
     RUN_TEST(test_options_sandbox_secure_default);
     RUN_TEST(test_proxy_config_struct_size_validation);

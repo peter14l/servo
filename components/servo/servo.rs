@@ -1564,6 +1564,48 @@ mod windows_sandbox {
     }
 
     #[repr(C)]
+    #[allow(dead_code)]
+    struct StartupInfoW {
+        cb: u32,
+        lp_reserved: *mut u16,
+        lp_desktop: *mut u16,
+        lp_title: *mut u16,
+        dw_x: u32,
+        dw_y: u32,
+        dw_x_size: u32,
+        dw_y_size: u32,
+        dw_x_count_chars: u32,
+        dw_y_count_chars: u32,
+        dw_fill_attribute: u32,
+        dw_flags: u32,
+        w_show_window: u16,
+        cb_reserved2: u16,
+        lp_reserved2: *mut u8,
+        h_std_input: *mut c_void,
+        h_std_output: *mut c_void,
+        h_std_error: *mut c_void,
+    }
+
+    #[repr(C)]
+    #[allow(dead_code)]
+    pub struct StartupInfoExW {
+        startup_info: StartupInfoW,
+        lp_attribute_list: *mut c_void,
+    }
+
+    #[allow(dead_code)]
+    impl StartupInfoExW {
+        pub fn with_appcontainer(attrs: &mut AppContainerLaunchAttributes) -> Self {
+            let mut startup_info: StartupInfoW = unsafe { std::mem::zeroed() };
+            startup_info.cb = std::mem::size_of::<StartupInfoExW>() as u32;
+            Self {
+                startup_info,
+                lp_attribute_list: attrs.as_ptr(),
+            }
+        }
+    }
+
+    #[repr(C)]
     struct IoCounters {
         read_operation_count: u64,
         write_operation_count: u64,
@@ -1618,6 +1660,8 @@ mod windows_sandbox {
     const SE_GROUP_INTEGRITY: u32 = 0x00000020;
     const SECURITY_MANDATORY_LOW_RID: u32 = 0x00001000;
     const PROC_THREAD_ATTRIBUTE_SECURITY_CAPABILITIES: usize = 0x00020009;
+    #[allow(dead_code)]
+    pub const EXTENDED_STARTUPINFO_PRESENT: u32 = 0x00080000;
 
     unsafe extern "system" {
         fn SetProcessMitigationPolicy(
